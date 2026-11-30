@@ -1,12 +1,13 @@
 (() => {
   const STORAGE_KEY = 'personal-bet-ledger-v1';
   const CURRENCY_KEY = 'personal-bet-ledger-currency-v1';
+  const GAMES_KEY = 'sports-game-log-v1';
   const $ = (selector) => document.querySelector(selector);
   const dialog = $('#betDialog');
   const confirmDialog = $('#confirmDialog');
   const form = $('#betForm');
-  const state = { bets: loadBets(), filter: 'all', query: '', currency: loadCurrency(), confirm: null };
-  const fields = ['event', 'sport', 'selection', 'stake', 'odds', 'status', 'placedAt', 'notes'];
+  const state = { bets: loadBets(), games: loadGames(), filter: 'all', query: '', currency: loadCurrency(), confirm: null };
+  const fields = ['event', 'sport', 'selection', 'stake', 'odds', 'status', 'placedAt', 'notes', 'gameLink'];
   const settledStatuses = BetLedger.SETTLED;
   let toastTimer;
 
@@ -14,6 +15,15 @@
     try {
       const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
       return Array.isArray(parsed) ? parsed.filter((bet) => bet && typeof bet.id === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function loadGames() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(GAMES_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed.filter((game) => game && typeof game.id === 'string') : [];
     } catch {
       return [];
     }
@@ -74,7 +84,11 @@
     const query = state.query.trim().toLowerCase();
     return [...state.bets]
       .filter((bet) => state.filter === 'all' || (state.filter === 'pending' ? bet.status === 'pending' : settledStatuses.has(bet.status)))
-      .filter((bet) => !query || [bet.event, bet.sport, bet.selection, bet.notes].some((value) => String(value || '').toLowerCase().includes(query)))
+      .filter((bet) => {
+        if (!query) return true;
+        const linked = bet.gameId ? BetLedger.gameLabel(BetLedger.findGame(state.games, bet.gameId)) : '';
+        return [bet.event, bet.sport, bet.selection, bet.notes, linked].some((value) => String(value || '').toLowerCase().includes(query));
+      })
       .sort((a, b) => String(b.placedAt || '').localeCompare(String(a.placedAt || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
   }
 
@@ -96,6 +110,14 @@
     $('#countOpen').textContent = state.bets.filter((bet) => bet.status === 'pending').length;
     $('#countSettled').textContent = state.bets.filter((bet) => settledStatuses.has(bet.status)).length;
     $('#clearAll').disabled = state.bets.length === 0;
+    const linked = BetLedger.summarizeLinked(state.bets, state.games);
+    const linkedNote = $('#linkedNote');
+    if (linked.bets) {
+      linkedNote.textContent = `${linked.bets} ${linked.bets === 1 ? 'bet' : 'bets'} on logged ${linked.bets === 1 ? 'game' : 'games'} · ${money(linked.stake)} staked · ${linked.profit > 0 ? '+' : ''}${money(linked.profit)} · ${linked.roi.toFixed(1)}% ROI on those`;
+    } else {
+      linkedNote.textContent = 'Link bets to a logged game to see profitability by situation.';
+    }
+    linkedNote.hidden = false;
   }
 
   function resultOptions(current) {
@@ -113,9 +135,11 @@
       const profitClass = result.profit > 0 ? 'pos' : result.profit < 0 ? 'neg' : 'neutral';
       const profitText = bet.status === 'pending' ? '—' : `${result.profit > 0 ? '+' : ''}${money(result.profit)}`;
       const note = bet.selection ? escapeHTML(bet.selection) : (bet.notes ? escapeHTML(bet.notes) : 'No pick added');
+      const linkedGame = bet.gameId ? BetLedger.findGame(state.games, bet.gameId) : null;
+      const linkedLine = linkedGame ? `<span class="subline link" title="Linked game">${escapeHTML(BetLedger.gameLabel(linkedGame))}</span>` : (bet.gameId ? '<span class="subline link dim" title="Logged game no longer in your log">Game no longer in log</span>' : '');
       return `<article class="bet-row" data-id="${escapeHTML(bet.id)}">
         <span class="date">${escapeHTML(displayDate(bet.placedAt))}</span>
-        <span class="event" title="${escapeHTML(bet.event)}">${escapeHTML(bet.event)}<span class="subline">${note}</span></span>
+        <span class="event" title="${escapeHTML(bet.event)}">${escapeHTML(bet.event)}<span class="subline">${note}</span>${linkedLine}</span>
         <span class="subline">${escapeHTML(bet.sport || '—')}</span>
         <span class="num">${escapeHTML(money(bet.stake))}</span>
         <span class="num">${escapeHTML(Number(bet.odds).toFixed(2))}</span>
@@ -145,11 +169,24 @@
     renderRows();
   }
 
+  function populateGameOptions(selected) {
+    const select = $('#gameLink');
+    const games = [...state.games].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    const options = games.map((game) => {
+      const label = BetLedger.gameLabel(game);
+      return `<option value="${escapeHTML(game.id)}"${game.id === selected ? ' selected' : ''}>${escapeHTML(label)}</option>`;
+    }).join('');
+    select.innerHTML = `<option value="">— none —</option>${options}`;
+  }
+
   function openForm() {
     form.reset();
+    state.games = loadGames();
     $('#formError').textContent = '';
     $('#placedAt').value = localDateValue();
     $('#status').value = 'pending';
+    populateGameOptions('');
+    render();
     dialog.showModal();
     setTimeout(() => $('#event').focus(), 0);
   }
@@ -167,6 +204,7 @@
       status: data.status,
       placedAt: data.placedAt || localDateValue(),
       notes: String(data.notes || '').trim(),
+      gameId: String(data.gameLink || '').trim(),
       createdAt: new Date().toISOString()
     };
   }
@@ -237,13 +275,14 @@
       showToast('Add a bet before exporting.');
       return;
     }
-    const columns = ['event', 'sport', 'selection', 'stake', 'decimal_odds', 'status', 'placed_date', 'net_profit', 'notes'];
+    const columns = ['event', 'sport', 'selection', 'stake', 'decimal_odds', 'status', 'placed_date', 'net_profit', 'notes', 'linked_game'];
     const lines = [columns.join(',')];
     for (const bet of state.bets) {
       const result = BetLedger.settleBet(bet);
+      const linked = bet.gameId ? BetLedger.gameLabel(BetLedger.findGame(state.games, bet.gameId)) : '';
       lines.push([
         bet.event, bet.sport, bet.selection, bet.stake, bet.odds, bet.status,
-        bet.placedAt, bet.status === 'pending' ? '' : result.profit, bet.notes
+        bet.placedAt, bet.status === 'pending' ? '' : result.profit, bet.notes, linked
       ].map(csvCell).join(','));
     }
     const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });

@@ -132,6 +132,50 @@ function summarizePicks(games) {
   return { picks, correct, accuracy: picks ? Number((correct / picks * 100).toFixed(1)) : 0 };
 }
 
-const BetLedger = { SETTLED, toMoney, settleBet, summarizeBets, validateBet, summarizeGames, headToHead, validateGame, summarizePicks };
+function findGame(games, id) {
+  if (!id) return null;
+  return games.find((game) => game && game.id === id) || null;
+}
+
+function gameLabel(game) {
+  if (!game) return '';
+  const parts = [];
+  if (String(game.sport || '').trim()) parts.push(String(game.sport).trim());
+  if (String(game.homeTeam || '').trim() && String(game.awayTeam || '').trim()) {
+    parts.push(`${game.homeTeam} v ${game.awayTeam}`);
+  }
+  const suffix = ['week', 'season']
+    .map((key) => (key === 'week' && game.week ? `W${game.week}` : game[key]))
+    .filter((value) => value !== undefined && value !== null && value !== '');
+  if (suffix.length) parts.push(suffix.join(' '));
+  return parts.join(' · ');
+}
+
+function summarizeLinked(bets, games) {
+  let stake = 0;
+  let settledStake = 0;
+  let profit = 0;
+  let count = 0;
+  for (const bet of bets || []) {
+    if (!bet || !findGame(games, bet.gameId)) continue;
+    count += 1;
+    stake += Number(bet.stake) || 0;
+    const result = settleBet(bet);
+    if (result.settled) {
+      settledStake += Number(bet.stake) || 0;
+      profit += result.profit;
+    }
+  }
+  profit = toMoney(profit);
+  stake = toMoney(stake);
+  return {
+    bets: count,
+    stake,
+    profit,
+    roi: settledStake ? toMoney(profit / settledStake * 100) : 0
+  };
+}
+
+const BetLedger = { SETTLED, toMoney, settleBet, summarizeBets, validateBet, summarizeGames, headToHead, validateGame, summarizePicks, findGame, gameLabel, summarizeLinked };
 if (typeof module !== 'undefined' && module.exports) module.exports = BetLedger;
 if (typeof globalThis !== 'undefined') globalThis.BetLedger = BetLedger;

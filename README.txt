@@ -20,6 +20,8 @@ Two pages, both with team/venue auto-fill suggestions:
 
   index.html   — Bet ledger: log each bet (stake, decimal odds, win/loss/
                  push/void), track profit, ROI, and search. Export CSV.
+                 You can tie a bet to a logged game; the ledger then shows
+                 how your linked bets are doing as a group.
   sports.html  — Game log: record any game with prediction context —
                  sport, teams, venue, date, rest days, weather, injuries,
                  matchup notes, referee fields — plus your call on the
