@@ -23,6 +23,32 @@
     return value === '' ? '' : Number(value);
   }
 
+  function teamValue(id) {
+    var select = $(id);
+    if (select.value === '__other__') return val(id + 'Other');
+    return select.value;
+  }
+
+  function populateTeams() {
+    var sport = val('sport');
+    var list = (globalThis.SportsTeams && SportsTeams.TEAMS && SportsTeams.TEAMS[sport]) || [];
+    var options = ['<option value="">— choose —</option>'];
+    list.forEach(function (team) {
+      var label = team.city.toLowerCase().endsWith(team.nickname.toLowerCase())
+        ? team.city
+        : team.city + ' ' + team.nickname;
+      options.push('<option value="' + label + '">' + label + '</option>');
+    });
+    options.push('<option value="__other__">Other…</option>');
+    ['homeTeam', 'awayTeam'].forEach(function (id) {
+      var select = $(id);
+      select.innerHTML = options.join('');
+      select.value = '';
+      $(id + 'Other').hidden = true;
+      $(id + 'Other').value = '';
+    });
+  }
+
   var toastTimer = null;
   function toast(message) {
     var el = $('toast');
@@ -73,8 +99,8 @@
   }
 
   function buildLean() {
-    var home = val('homeTeam');
-    var away = val('awayTeam');
+    var home = teamValue('homeTeam');
+    var away = teamValue('awayTeam');
     if (!home || !away) {
       toast('Enter both teams first.');
       return;
@@ -87,11 +113,14 @@
       homeRecord: val('homeRecord'),
       awayRecord: val('awayRecord'),
       homeRest: numVal('homeRest'),
-      awayRest: numVal('awayRest'),
-      temp: numVal('temp'),
-      wind: numVal('wind'),
-      precip: val('precip'),
-      altitude: numVal('altitude'),
+            awayRest: numVal('awayRest'),
+            homeForm: val('homeForm'),
+            awayForm: val('awayForm'),
+            temp: numVal('temp'),
+            wind: numVal('wind'),
+            precip: val('precip'),
+            altitude: numVal('altitude'),
+            pace: val('pace'),
       indoor: $('indoor').checked,
       homeOut: numVal('homeOut'),
       awayOut: numVal('awayOut'),
@@ -213,11 +242,17 @@
   $('getLean').addEventListener('click', buildLean);
   $('savePred').addEventListener('click', savePrediction);
   $('clearPreds').addEventListener('click', clearAll);
+  $('sport').addEventListener('change', populateTeams);
   ['homeTeam', 'awayTeam'].forEach(function (id) {
-    $(id).addEventListener('keydown', function (event) {
+    $(id).addEventListener('change', function () {
+      $(id + 'Other').hidden = $(id).value !== '__other__';
+      if ($(id).value !== '__other__') $(id + 'Other').value = '';
+    });
+    $(id + 'Other').addEventListener('keydown', function (event) {
       if (event.key === 'Enter') buildLean();
     });
   });
 
+  populateTeams();
   renderRecord();
 })();

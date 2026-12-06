@@ -5,7 +5,7 @@
 function str(value) { return String(value || '').trim(); }
 
 function num(value, fallback) {
-  const parsed = Number(value);
+  const parsed = value === '' || value === null || value === undefined ? NaN : Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
@@ -60,12 +60,24 @@ function scoreWinner(input) {
   }
 
   const homeOut = num(input.homeOut, 0);
-  const awayOut = num(input.awayOut, 0);
-  if (homeOut > 0 || awayOut > 0) {
-    score += (awayOut - homeOut) * 2.5;
-    if (homeOut > awayOut) reasons.push(`Injuries: ${input.homeTeam} missing ${homeOut} key player(s)`);
-    if (awayOut > homeOut) reasons.push(`Injuries: ${input.awayTeam} missing ${awayOut} key player(s)`);
-  }
+    const awayOut = num(input.awayOut, 0);
+    if (homeOut > 0 || awayOut > 0) {
+      score += (awayOut - homeOut) * 3.5;
+      if (homeOut > awayOut) reasons.push(`Injuries: ${input.homeTeam} missing ${homeOut} key player(s)`);
+      if (awayOut > homeOut) reasons.push(`Injuries: ${input.awayTeam} missing ${awayOut} key player(s)`);
+    }
+
+    const homeFormPct = winPct(parseRecord(input.homeForm));
+    const awayFormPct = winPct(parseRecord(input.awayForm));
+    if (homeFormPct !== null && awayFormPct !== null) {
+      const diff = homeFormPct - awayFormPct;
+      if (Math.abs(diff) >= 0.1) {
+        score += diff * 100 * 0.2;
+        const hotter = diff > 0 ? input.homeTeam : input.awayTeam;
+        const form = diff > 0 ? input.homeForm : input.awayForm;
+        reasons.push(`Form: ${hotter} is ${form} in their last 5`);
+      }
+    }
 
   return { score, reasons };
 }
@@ -104,13 +116,22 @@ function scoreTotal(input) {
   }
 
   const altitude = num(input.altitude, 0);
-  if (altitude >= 4000) {
-    score += 2;
-    reasons.push(`Venue: ${altitude} ft altitude helps scoring`);
-  }
+    if (altitude >= 4000) {
+      score += 2;
+      reasons.push(`Venue: ${altitude} ft altitude helps scoring`);
+    }
 
-  return { score, reasons };
-}
+    const pace = str(input.pace).toLowerCase();
+    if (pace === 'fast') {
+      score += 2;
+      reasons.push('Pace: fast-paced game helps the over');
+    } else if (pace === 'slow') {
+      score -= 2;
+      reasons.push('Pace: slow game helps the under');
+    }
+
+    return { score, reasons };
+  }
 
 function getLean(input) {
   const home = str(input.homeTeam) || 'Home';

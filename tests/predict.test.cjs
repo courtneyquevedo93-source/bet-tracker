@@ -33,6 +33,28 @@ test('key injuries lean against the banged-up team', () => {
   assert.ok(lean.winner.reasons.some((r) => /injur/i.test(r)));
 });
 
+test('a single key injury outweighs the home-field bump', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', homeRecord: '3-3', awayRecord: '3-3', homeOut: 1, awayOut: 0 });
+  assert.equal(lean.winner.side, 'away');
+});
+
+test('recent form leans to the hotter team', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', homeRecord: '3-3', awayRecord: '3-3', homeForm: '1-4', awayForm: '4-1' });
+  assert.equal(lean.winner.side, 'away');
+  assert.ok(lean.winner.reasons.some((r) => /form/i.test(r)));
+});
+
+test('a fast-paced game leans over', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', pace: 'fast' });
+  assert.equal(lean.total.side, 'over');
+  assert.ok(lean.total.reasons.some((r) => /pace/i.test(r)));
+});
+
+test('a slow-paced game leans under', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', pace: 'slow' });
+  assert.equal(lean.total.side, 'under');
+});
+
 test('wind of 15 mph or more leans under', () => {
   const lean = getLean({ homeTeam: 'A', awayTeam: 'B', wind: 20, indoor: false });
   assert.equal(lean.total.side, 'under');
@@ -65,6 +87,22 @@ test('no weather or venue factors means no lean on the total', () => {
   const lean = getLean({ homeTeam: 'A', awayTeam: 'B' });
   assert.equal(lean.total.side, 'even');
   assert.equal(lean.total.confidence, 'low');
+});
+
+test('an empty temperature field does not count as freezing', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', temp: '', indoor: false });
+  assert.equal(lean.total.side, 'even');
+  assert.ok(!lean.total.reasons.some((r) => /cold|°F/.test(r)));
+});
+
+test('an empty spread field does not echo a line', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', homeRecord: '6-0', awayRecord: '0-6', spread: '' });
+  assert.ok(!lean.spread.reasons.some((r) => /^Line:/.test(r)));
+});
+
+test('an empty total field does not echo a line', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', wind: 25, indoor: false, total: '' });
+  assert.ok(!lean.total.reasons.some((r) => /^Line:/.test(r)));
 });
 
 test('the spread lean follows the winner lean when no line is given', () => {

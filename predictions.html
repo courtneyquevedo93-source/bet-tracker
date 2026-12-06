@@ -23,19 +23,22 @@
 <p class="sub">Fill in what you know. The more factors, the sharper the lean — but it is a heuristic, not a guarantee.</p>
 <div class="form-grid">
 <div class="field"><label for="sport">Sport</label><select id="sport"><option>NFL</option><option>NBA</option><option>NHL</option><option>CFB</option><option>CBB</option><option>WNBA</option><option>MLB</option><option>Soccer</option></select></div>
-<div class="field"><label for="homeTeam">Home team *</label><input id="homeTeam" maxlength="40" placeholder="Chiefs" autocomplete="off"></div>
-<div class="field"><label for="awayTeam">Away team *</label><input id="awayTeam" maxlength="40" placeholder="Bills" autocomplete="off"></div>
+<div class="field"><label for="homeTeam">Home team *</label><select id="homeTeam"></select><input id="homeTeamOther" maxlength="40" placeholder="Type a team…" autocomplete="off" hidden></div>
+<div class="field"><label for="awayTeam">Away team *</label><select id="awayTeam"></select><input id="awayTeamOther" maxlength="40" placeholder="Type a team…" autocomplete="off" hidden></div>
 <div class="field"><label for="venue">Venue</label><input id="venue" maxlength="80" placeholder="Optional" autocomplete="off"></div>
 <div class="group-title">Records &amp; rest</div>
 <div class="field"><label for="homeRecord">Home record</label><input id="homeRecord" maxlength="12" placeholder="6-3" autocomplete="off"></div>
 <div class="field"><label for="awayRecord">Away record</label><input id="awayRecord" maxlength="12" placeholder="4-5" autocomplete="off"></div>
 <div class="field"><label for="homeRest">Home rest (days)</label><input id="homeRest" type="number" min="0" step="1" placeholder="7"></div>
 <div class="field"><label for="awayRest">Away rest (days)</label><input id="awayRest" type="number" min="0" step="1" placeholder="7"></div>
+<div class="field"><label for="homeForm">Home form (last 5)</label><input id="homeForm" maxlength="12" placeholder="3-2" autocomplete="off"></div>
+<div class="field"><label for="awayForm">Away form (last 5)</label><input id="awayForm" maxlength="12" placeholder="4-1" autocomplete="off"></div>
 <div class="group-title">Weather &amp; stadium</div>
 <div class="field"><label for="temp">Temp (°F)</label><input id="temp" type="number" step="1" placeholder="45"></div>
 <div class="field"><label for="wind">Wind (mph)</label><input id="wind" type="number" min="0" step="1" placeholder="12"></div>
 <div class="field"><label for="precip">Precipitation</label><select id="precip"><option value="">None</option><option value="rain">Rain</option><option value="snow">Snow</option></select></div>
 <div class="field"><label for="altitude">Altitude (ft)</label><input id="altitude" type="number" min="0" step="1" placeholder="0"></div>
+<div class="field"><label for="pace">Game pace</label><select id="pace"><option value="">Average</option><option value="fast">Fast</option><option value="slow">Slow</option></select><span class="hint">Fast helps the over, slow the under</span></div>
 <div class="field full"><label class="check" for="indoor"><input id="indoor" type="checkbox" style="width:auto;min-height:auto"> Indoor / dome — weather doesn't apply</label></div>
 <div class="group-title">Injuries &amp; lines</div>
 <div class="field"><label for="homeOut">Home key players out</label><input id="homeOut" type="number" min="0" step="1" placeholder="0"></div>
@@ -63,6 +66,8 @@
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="./src/predict.js"></script>
+<script src="./src/sports/nfl-teams.js"></script>
+<script src="./src/sports/teams.js"></script>
 <script src="./src/predictions-app.js"></script>
 </body>
 </html>
