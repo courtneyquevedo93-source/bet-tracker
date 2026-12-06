@@ -1,0 +1,115 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { parseRecord, getLean, summarizePredictions } = require('../src/predict.js');
+
+test('a clearly better record leans to that team with high confidence', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', homeRecord: '6-0', awayRecord: '0-6' });
+  assert.equal(lean.winner.side, 'home');
+  assert.equal(lean.winner.confidence, 'high');
+  assert.ok(lean.winner.reasons.some((r) => /record/i.test(r)));
+});
+
+test('an away team with the better record leans away', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', homeRecord: '1-5', awayRecord: '5-1' });
+  assert.equal(lean.winner.side, 'away');
+});
+
+test('equal records still lean home on home-field advantage, low confidence', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', homeRecord: '3-3', awayRecord: '3-3' });
+  assert.equal(lean.winner.side, 'home');
+  assert.equal(lean.winner.confidence, 'low');
+  assert.ok(lean.winner.reasons.some((r) => /home/i.test(r)));
+});
+
+test('a rest advantage of two or more days leans to the rested team', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', homeRecord: '3-3', awayRecord: '3-3', homeRest: 0, awayRest: 7 });
+  assert.equal(lean.winner.side, 'away');
+  assert.ok(lean.winner.reasons.some((r) => /rest/i.test(r)));
+});
+
+test('key injuries lean against the banged-up team', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', homeRecord: '3-3', awayRecord: '3-3', homeOut: 4, awayOut: 0 });
+  assert.equal(lean.winner.side, 'away');
+  assert.ok(lean.winner.reasons.some((r) => /injur/i.test(r)));
+});
+
+test('wind of 15 mph or more leans under', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', wind: 20, indoor: false });
+  assert.equal(lean.total.side, 'under');
+  assert.ok(lean.total.reasons.some((r) => /wind/i.test(r)));
+});
+
+test('cold weather leans under', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', temp: 30, indoor: false });
+  assert.equal(lean.total.side, 'under');
+});
+
+test('rain leans under', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', precip: 'rain', indoor: false });
+  assert.equal(lean.total.side, 'under');
+});
+
+test('an indoor venue neutralizes weather factors', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', wind: 30, temp: 20, precip: 'snow', indoor: true });
+  assert.equal(lean.total.side, 'even');
+  assert.equal(lean.total.confidence, 'low');
+});
+
+test('high altitude leans over', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', altitude: 5280, indoor: false });
+  assert.equal(lean.total.side, 'over');
+  assert.ok(lean.total.reasons.some((r) => /altitude/i.test(r)));
+});
+
+test('no weather or venue factors means no lean on the total', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B' });
+  assert.equal(lean.total.side, 'even');
+  assert.equal(lean.total.confidence, 'low');
+});
+
+test('the spread lean follows the winner lean when no line is given', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', homeRecord: '6-0', awayRecord: '0-6' });
+  assert.equal(lean.spread.side, 'home');
+});
+
+test('a spread line is echoed in the spread reasons', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', homeRecord: '6-0', awayRecord: '0-6', spread: -7.5 });
+  assert.equal(lean.spread.side, 'home');
+  assert.ok(lean.spread.reasons.some((r) => /7\.5/.test(r)));
+});
+
+test('a total line is echoed in the total reasons', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', wind: 25, indoor: false, total: 48.5 });
+  assert.equal(lean.total.side, 'under');
+  assert.ok(lean.total.reasons.some((r) => /48\.5/.test(r)));
+});
+
+test('strong agreement across factors raises confidence', () => {
+  const lean = getLean({
+    homeTeam: 'A', awayTeam: 'B',
+    homeRecord: '6-0', awayRecord: '0-6',
+    homeRest: 7, awayRest: 0,
+    homeOut: 0, awayOut: 5
+  });
+  assert.equal(lean.winner.confidence, 'high');
+});
+
+test('parseRecord handles dash strings, objects, and garbage', () => {
+  assert.deepEqual(parseRecord('6-3'), { w: 6, l: 3 });
+  assert.deepEqual(parseRecord({ w: 6, l: 3 }), { w: 6, l: 3 });
+  assert.equal(parseRecord(''), null);
+  assert.equal(parseRecord('abc'), null);
+  assert.equal(parseRecord(null), null);
+});
+
+test('summarizePredictions counts picks and accuracy per market', () => {
+  const summary = summarizePredictions([
+    { winner: { side: 'home' }, winnerResult: 'home' },
+    { winner: { side: 'home' }, winnerResult: 'away' },
+    { winner: { side: 'away' }, winnerResult: 'away' },
+    { winner: { side: 'home' }, winnerResult: null }
+  ]);
+  assert.equal(summary.winner.picks, 3);
+  assert.equal(summary.winner.correct, 2);
+  assert.equal(summary.winner.accuracy, 66.7);
+});

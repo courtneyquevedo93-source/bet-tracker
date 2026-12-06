@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Private, local-first prediction helper: enter game factors and get a transparent betting lean.">
+<title>Predictions — personal bet tracker</title>
+<style>
+:root{color-scheme:dark;--bg:#111014;--surface:#19171c;--surface2:#211e24;--line:#38323a;--ink:#f4edf1;--muted:#a99da6;--pink:#f28ab6;--pink-dark:#bd527f;--mint:#9bdec5;--red:#ef969b;--amber:#eac98d;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;--sans:"Aptos","Segoe UI",sans-serif}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans)}body{padding:26px clamp(16px,4vw,52px) 34px;background:radial-gradient(ellipse at 78% 0%,#572a4019,transparent 40%),var(--bg)}button,input,select,textarea{font:inherit}button{color:inherit}.app{max-width:1180px;margin:0 auto}.topbar{height:46px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:15px}.brand{display:flex;align-items:center;gap:10px;color:#d9cbd4;font:11px var(--mono);letter-spacing:.17em;text-transform:uppercase}.mark{width:26px;height:26px;border:1px solid #91506c;border-radius:50%;display:grid;place-items:center;color:var(--pink);font-size:12px;letter-spacing:0}.local{display:flex;align-items:center;gap:7px;font:10px var(--mono);color:#b6a9b1}.local i{width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 9px #9bdec580}.section-nav{display:flex;gap:4px;margin:8px 0 0;border-bottom:1px solid var(--line)}.section-nav a{font-size:11px;color:var(--muted);text-decoration:none;padding:10px 12px 9px;border-bottom:2px solid transparent}.section-nav a.active{color:var(--ink);border-color:var(--pink)}.heading{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;padding:30px 0 23px}.eyebrow{font:10px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--pink)}h1{font-size:clamp(30px,5vw,48px);letter-spacing:-.055em;font-weight:550;line-height:1;margin:9px 0 9px}.heading p{font-size:13px;color:var(--muted);margin:0;max-width:640px}.control,select,input,textarea{color:var(--ink);background:#17151a;border:1px solid #49404a;border-radius:3px}.control{min-height:38px;padding:0 12px;cursor:pointer;font-size:11px;transition:border-color .15s,background .15s}.control:hover,.control:focus-visible,select:focus,input:focus,textarea:focus{border-color:var(--pink);outline:none}.control.primary{background:var(--pink);border-color:var(--pink);color:#21151b;font-weight:650}.control.primary:hover{background:#f6a0c4}.control.ghost{background:transparent}.control.danger{color:var(--red);border-color:#6e3a40}.control:disabled{opacity:.45;cursor:not-allowed}.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:20px;margin-top:18px}.panel h2{font-size:15px;letter-spacing:-.01em;margin:0 0 4px}.panel .sub{font-size:12px;color:var(--muted);margin:0 0 16px}.form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.field{display:flex;flex-direction:column;gap:6px}.field label{font:10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}.field input,.field select{min-height:38px;padding:0 10px;border:1px solid #49404a;border-radius:3px;background:#17151a;color:var(--ink)}.field input:focus,.field select:focus{border-color:var(--pink);outline:none}.field .hint{font-size:10px;color:var(--muted)}.field.full{grid-column:1/-1}.group-title{grid-column:1/-1;font:10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--pink);border-top:1px solid var(--line);padding-top:14px;margin-top:4px}.form-actions{display:flex;gap:10px;align-items:center;margin-top:18px;flex-wrap:wrap}.lean-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}.lean-card{background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:14px}.lean-card h3{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}.lean-side{font-size:22px;font-weight:650;letter-spacing:-.02em;margin:0 0 4px}.lean-side.home{color:var(--mint)}.lean-side.away{color:var(--pink)}.lean-side.over{color:var(--amber)}.lean-side.under{color:#8fb8e8}.lean-side.even{color:var(--muted)}.conf{font:10px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:0 0 10px}.conf.high{color:var(--mint)}.conf.medium{color:var(--amber)}.conf.low{color:var(--muted)}.lean-card ul{margin:0;padding-left:16px;font-size:11.5px;color:var(--muted);line-height:1.55}.lean-card li{margin-bottom:3px}.record-head{display:flex;justify-content:space-between;align-items:baseline;gap:14px;flex-wrap:wrap}.acc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 18px}.acc{background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:12px}.acc .k{font:10px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}.acc .v{font-size:20px;font-weight:650;margin-top:4px}.acc .n{font-size:11px;color:var(--muted);margin-top:2px}.pred-row{display:grid;grid-template-columns:minmax(180px,1.4fr) repeat(3,minmax(120px,1fr)) 34px;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-size:12px}.pred-row .matchup{line-height:1.4}.pred-row .matchup b{display:block;font-size:12.5px}.pred-row .matchup span{color:var(--muted);font-size:10.5px}.pred-row select{min-height:30px;padding:0 6px;font-size:11px;background:#17151a;border:1px solid #49404a;border-radius:3px;color:var(--ink)}.pred-row .del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px}.pred-row .del:hover{color:var(--red)}.empty{color:var(--muted);font-size:12.5px;padding:18px 0;border-top:1px solid var(--line)}.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(14px);background:#2a2430;border:1px solid var(--pink);color:var(--ink);font-size:12px;padding:10px 16px;border-radius:4px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;z-index:50}.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}.below{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;font-size:11px;color:var(--muted);flex-wrap:wrap}.foot{display:flex;justify-content:space-between;gap:12px;margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font:10px var(--mono);color:#8d8189;flex-wrap:wrap}.link-btn{background:none;border:none;color:var(--pink);cursor:pointer;font-size:11px;padding:0}.link-btn:hover{text-decoration:underline}.link-btn:disabled{opacity:.4;cursor:not-allowed}
+@media(max-width:800px){.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lean-grid,.acc-grid{grid-template-columns:1fr}.pred-row{grid-template-columns:1fr;gap:8px}.heading{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+<header class="topbar"><div class="brand"><span class="mark">L</span><span>Predictions / 01</span></div><div class="local"><i></i><span>LOCAL ONLY · NOT SYNCED OR ENCRYPTED</span></div></header>
+<nav class="section-nav" aria-label="Tracker sections"><a href="./index.html">Bet ledger</a><a href="./sports.html">Game log</a><a href="./predictions.html" class="active" aria-current="page">Predictions</a></nav>
+<section class="heading"><div><div class="eyebrow">Personal bet tracker</div><h1>Predictions.</h1><p>Enter the factors — records, weather, injuries, stadium, rest — and get a transparent lean on the winner, the spread, and the total. Every lean shows its reasons; nothing is placed from this page.</p></div></section>
+
+<section class="panel" aria-label="Prediction inputs">
+<h2>Build a prediction</h2>
+<p class="sub">Fill in what you know. The more factors, the sharper the lean — but it is a heuristic, not a guarantee.</p>
+<div class="form-grid">
+<div class="field"><label for="sport">Sport</label><select id="sport"><option>NFL</option><option>NBA</option><option>NHL</option><option>CFB</option><option>CBB</option><option>WNBA</option><option>MLB</option><option>Soccer</option></select></div>
+<div class="field"><label for="homeTeam">Home team *</label><input id="homeTeam" maxlength="40" placeholder="Chiefs" autocomplete="off"></div>
+<div class="field"><label for="awayTeam">Away team *</label><input id="awayTeam" maxlength="40" placeholder="Bills" autocomplete="off"></div>
+<div class="field"><label for="venue">Venue</label><input id="venue" maxlength="80" placeholder="Optional" autocomplete="off"></div>
+<div class="group-title">Records &amp; rest</div>
+<div class="field"><label for="homeRecord">Home record</label><input id="homeRecord" maxlength="12" placeholder="6-3" autocomplete="off"></div>
+<div class="field"><label for="awayRecord">Away record</label><input id="awayRecord" maxlength="12" placeholder="4-5" autocomplete="off"></div>
+<div class="field"><label for="homeRest">Home rest (days)</label><input id="homeRest" type="number" min="0" step="1" placeholder="7"></div>
+<div class="field"><label for="awayRest">Away rest (days)</label><input id="awayRest" type="number" min="0" step="1" placeholder="7"></div>
+<div class="group-title">Weather &amp; stadium</div>
+<div class="field"><label for="temp">Temp (°F)</label><input id="temp" type="number" step="1" placeholder="45"></div>
+<div class="field"><label for="wind">Wind (mph)</label><input id="wind" type="number" min="0" step="1" placeholder="12"></div>
+<div class="field"><label for="precip">Precipitation</label><select id="precip"><option value="">None</option><option value="rain">Rain</option><option value="snow">Snow</option></select></div>
+<div class="field"><label for="altitude">Altitude (ft)</label><input id="altitude" type="number" min="0" step="1" placeholder="0"></div>
+<div class="field full"><label class="check" for="indoor"><input id="indoor" type="checkbox" style="width:auto;min-height:auto"> Indoor / dome — weather doesn't apply</label></div>
+<div class="group-title">Injuries &amp; lines</div>
+<div class="field"><label for="homeOut">Home key players out</label><input id="homeOut" type="number" min="0" step="1" placeholder="0"></div>
+<div class="field"><label for="awayOut">Away key players out</label><input id="awayOut" type="number" min="0" step="1" placeholder="0"></div>
+<div class="field"><label for="spread">Spread (home)</label><input id="spread" type="number" step="0.5" placeholder="-3.5"><span class="hint">Negative = home favored</span></div>
+<div class="field"><label for="total">Total line</label><input id="total" type="number" step="0.5" placeholder="48.5"></div>
+</div>
+<div class="form-actions"><button class="control primary" id="getLean" type="button">Get my lean</button><button class="control ghost" id="savePred" type="button" disabled>Save this prediction</button></div>
+</section>
+
+<section class="panel" id="leanPanel" aria-label="Your lean" hidden>
+<h2>Your lean</h2>
+<p class="sub" id="leanSub"></p>
+<div class="lean-grid" id="leanGrid"></div>
+</section>
+
+<section class="panel" aria-label="Prediction record">
+<div class="record-head"><div><h2>Your prediction record</h2><p class="sub">Mark each market right or wrong after the game settles.</p></div><button class="link-btn" id="clearPreds" type="button" disabled>Clear record</button></div>
+<div class="acc-grid" id="accGrid"></div>
+<div id="predRows"></div>
+<div class="empty" id="predEmpty">No saved predictions yet. Build one above and save it to start tracking your accuracy.</div>
+</section>
+
+<footer class="foot"><span>Heuristic leans only · Not gambling advice</span><span>Local-first · v1</span></footer>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="./src/predict.js"></script>
+<script src="./src/predictions-app.js"></script>
+</body>
+</html>
