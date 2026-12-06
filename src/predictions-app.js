@@ -116,6 +116,8 @@
             awayRest: numVal('awayRest'),
             homeForm: val('homeForm'),
             awayForm: val('awayForm'),
+            homeHomeRec: val('homeHomeRec'),
+            awayRoadRec: val('awayRoadRec'),
             temp: numVal('temp'),
             wind: numVal('wind'),
             precip: val('precip'),
@@ -125,7 +127,9 @@
       homeOut: numVal('homeOut'),
       awayOut: numVal('awayOut'),
       spread: numVal('spread'),
-      total: numVal('total')
+      total: numVal('total'),
+      homePPG: numVal('homePPG'),
+      awayPPG: numVal('awayPPG')
     });
     renderLean();
   }

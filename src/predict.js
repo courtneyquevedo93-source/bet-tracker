@@ -32,19 +32,29 @@ function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
+// Rough league-average combined totals, used when no total line is entered.
+const SPORT_AVG_TOTAL = { NFL: 45, NBA: 220, NHL: 6.5, CFB: 55, CBB: 145, WNBA: 160, MLB: 9, Soccer: 2.7 };
+
 // Score > 0 favors home; < 0 favors away. Returns { score, reasons }.
 function scoreWinner(input) {
   let score = 0;
   const reasons = [];
 
-  const homePct = winPct(parseRecord(input.homeRecord));
-  const awayPct = winPct(parseRecord(input.awayRecord));
+  const homePct = winPct(parseRecord(input.homeHomeRec)) ?? winPct(parseRecord(input.homeRecord));
+  const awayPct = winPct(parseRecord(input.awayRoadRec)) ?? winPct(parseRecord(input.awayRecord));
   if (homePct !== null && awayPct !== null) {
     const diff = homePct - awayPct;
     if (Math.abs(diff) >= 0.05) {
       score += diff * 100 * 0.5;
       const better = diff > 0 ? input.homeTeam : input.awayTeam;
-      reasons.push(`Record: ${better} has the better record (${Math.round(Math.abs(diff) * 100)}% win-rate edge)`);
+      const homeSplit = input.homeHomeRec ? `${input.homeTeam} ${input.homeHomeRec} at home` : null;
+      const awaySplit = input.awayRoadRec ? `${input.awayTeam} ${input.awayRoadRec} on the road` : null;
+      if (homeSplit && awaySplit) {
+        reasons.push(`Record: ${homeSplit}; ${awaySplit} (${Math.round(Math.abs(diff) * 100)}% edge)`);
+      } else {
+        const ctx = diff > 0 ? (homeSplit ? ' at home' : '') : (awaySplit ? ' on the road' : '');
+        reasons.push(`Record: ${better} has the better record${ctx} (${Math.round(Math.abs(diff) * 100)}% win-rate edge)`);
+      }
     }
   }
 
@@ -128,6 +138,32 @@ function scoreTotal(input) {
     } else if (pace === 'slow') {
       score -= 2;
       reasons.push('Pace: slow game helps the under');
+    }
+
+    const homePPG = num(input.homePPG, NaN);
+    const awayPPG = num(input.awayPPG, NaN);
+    if (Number.isFinite(homePPG) && Number.isFinite(awayPPG)) {
+      const expected = homePPG + awayPPG;
+      const line = num(input.total, NaN);
+      let reference;
+      let margin;
+      if (Number.isFinite(line)) {
+        reference = line;
+        margin = Math.max(3, line * 0.05);
+      } else {
+        reference = SPORT_AVG_TOTAL[str(input.sport)] || NaN;
+        margin = Number.isFinite(reference) ? reference * 0.1 : NaN;
+      }
+      if (Number.isFinite(reference)) {
+        const diff = expected - reference;
+        if (diff >= margin) {
+          score += 2;
+          reasons.push(`Scoring: combined ${expected} PPG vs ${reference} leans over`);
+        } else if (diff <= -margin) {
+          score -= 2;
+          reasons.push(`Scoring: combined ${expected} PPG vs ${reference} leans under`);
+        }
+      }
     }
 
     return { score, reasons };

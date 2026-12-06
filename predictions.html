@@ -33,6 +33,8 @@
 <div class="field"><label for="awayRest">Away rest (days)</label><input id="awayRest" type="number" min="0" step="1" placeholder="7"></div>
 <div class="field"><label for="homeForm">Home form (last 5)</label><input id="homeForm" maxlength="12" placeholder="3-2" autocomplete="off"></div>
 <div class="field"><label for="awayForm">Away form (last 5)</label><input id="awayForm" maxlength="12" placeholder="4-1" autocomplete="off"></div>
+<div class="field"><label for="homeHomeRec">Home team's home record</label><input id="homeHomeRec" maxlength="12" placeholder="5-1" autocomplete="off"><span class="hint">Overrides overall record</span></div>
+<div class="field"><label for="awayRoadRec">Away team's road record</label><input id="awayRoadRec" maxlength="12" placeholder="2-4" autocomplete="off"><span class="hint">Overrides overall record</span></div>
 <div class="group-title">Weather &amp; stadium</div>
 <div class="field"><label for="temp">Temp (°F)</label><input id="temp" type="number" step="1" placeholder="45"></div>
 <div class="field"><label for="wind">Wind (mph)</label><input id="wind" type="number" min="0" step="1" placeholder="12"></div>
@@ -45,6 +47,8 @@
 <div class="field"><label for="awayOut">Away key players out</label><input id="awayOut" type="number" min="0" step="1" placeholder="0"></div>
 <div class="field"><label for="spread">Spread (home)</label><input id="spread" type="number" step="0.5" placeholder="-3.5"><span class="hint">Negative = home favored</span></div>
 <div class="field"><label for="total">Total line</label><input id="total" type="number" step="0.5" placeholder="48.5"></div>
+<div class="field"><label for="homePPG">Home PPG</label><input id="homePPG" type="number" min="0" step="0.1" placeholder="27.5"><span class="hint">Points per game</span></div>
+<div class="field"><label for="awayPPG">Away PPG</label><input id="awayPPG" type="number" min="0" step="0.1" placeholder="22.0"><span class="hint">Points per game</span></div>
 </div>
 <div class="form-actions"><button class="control primary" id="getLean" type="button">Get my lean</button><button class="control ghost" id="savePred" type="button" disabled>Save this prediction</button></div>
 </section>

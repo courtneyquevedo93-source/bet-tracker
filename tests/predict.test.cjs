@@ -55,6 +55,43 @@ test('a slow-paced game leans under', () => {
   assert.equal(lean.total.side, 'under');
 });
 
+test('home/away splits override the overall record for this game', () => {
+  const lean = getLean({
+    homeTeam: 'A', awayTeam: 'B',
+    homeRecord: '1-5', awayRecord: '5-1',
+    homeHomeRec: '5-1', awayRoadRec: '1-5'
+  });
+  assert.equal(lean.winner.side, 'home');
+  assert.ok(lean.winner.reasons.some((r) => /at home/i.test(r)));
+  assert.ok(lean.winner.reasons.some((r) => /on the road/i.test(r)));
+});
+
+test('combined scoring above the total line leans over', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', homePPG: 30, awayPPG: 25, total: 48.5 });
+  assert.equal(lean.total.side, 'over');
+  assert.ok(lean.total.reasons.some((r) => /scoring/i.test(r)));
+});
+
+test('combined scoring below the total line leans under', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', homePPG: 18, awayPPG: 20, total: 48.5 });
+  assert.equal(lean.total.side, 'under');
+});
+
+test('combined scoring near the line stays even', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', homePPG: 24, awayPPG: 25, total: 48.5 });
+  assert.equal(lean.total.side, 'even');
+});
+
+test('scoring averages lean over against the sport average when no line is set', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', sport: 'NFL', homePPG: 30, awayPPG: 25 });
+  assert.equal(lean.total.side, 'over');
+});
+
+test('missing scoring averages produce no scoring reason', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', total: 48.5 });
+  assert.ok(!lean.total.reasons.some((r) => /scoring/i.test(r)));
+});
+
 test('wind of 15 mph or more leans under', () => {
   const lean = getLean({ homeTeam: 'A', awayTeam: 'B', wind: 20, indoor: false });
   assert.equal(lean.total.side, 'under');
