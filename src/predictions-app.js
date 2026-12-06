@@ -2,6 +2,7 @@
   'use strict';
 
   var STORAGE_KEY = 'personal-predictions-v1';
+  var LEDGER_KEY = 'personal-bet-ledger-v1';
 
   function read() {
     try {
@@ -14,6 +15,15 @@
 
   function write(predictions) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(predictions));
+  }
+
+  function loadBets() {
+    try {
+      var parsed = JSON.parse(localStorage.getItem(LEDGER_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed.filter(function (bet) { return bet && typeof bet.id === 'string'; }) : [];
+    } catch (error) {
+      return [];
+    }
   }
 
   function $(id) { return document.getElementById(id); }
@@ -113,16 +123,16 @@
       homeRecord: val('homeRecord'),
       awayRecord: val('awayRecord'),
       homeRest: numVal('homeRest'),
-            awayRest: numVal('awayRest'),
-            homeForm: val('homeForm'),
-            awayForm: val('awayForm'),
-            homeHomeRec: val('homeHomeRec'),
-            awayRoadRec: val('awayRoadRec'),
-            temp: numVal('temp'),
-            wind: numVal('wind'),
-            precip: val('precip'),
-            altitude: numVal('altitude'),
-            pace: val('pace'),
+      awayRest: numVal('awayRest'),
+      homeForm: val('homeForm'),
+      awayForm: val('awayForm'),
+      homeHomeRec: val('homeHomeRec'),
+      awayRoadRec: val('awayRoadRec'),
+      temp: numVal('temp'),
+      wind: numVal('wind'),
+      precip: val('precip'),
+      altitude: numVal('altitude'),
+      pace: val('pace'),
       indoor: $('indoor').checked,
       homeOut: numVal('homeOut'),
       awayOut: numVal('awayOut'),
@@ -143,12 +153,15 @@
       sport: val('sport'),
       homeTeam: currentLean.homeTeam,
       awayTeam: currentLean.awayTeam,
+      factors: currentLean.factors || [],
       winner: { side: currentLean.winner.side, confidence: currentLean.winner.confidence },
       spread: { side: currentLean.spread.side, confidence: currentLean.spread.confidence },
       total: { side: currentLean.total.side, confidence: currentLean.total.confidence },
       winnerResult: null,
       spreadResult: null,
-      totalResult: null
+      totalResult: null,
+      action: null,
+      betId: null
     });
     write(predictions);
     renderRecord();
@@ -180,6 +193,158 @@
     return select;
   }
 
+  function actionSelect(prediction) {
+    var select = document.createElement('select');
+    select.setAttribute('aria-label', 'Did you bet this lean?');
+    [['', '— bet? —'], ['followed', 'Followed'], ['passed', 'Passed'], ['faded', 'Faded']].forEach(function (pair) {
+      var option = document.createElement('option');
+      option.value = pair[0];
+      option.textContent = pair[1];
+      if (pair[0] === prediction.action) option.selected = true;
+      select.appendChild(option);
+    });
+    select.addEventListener('change', function () {
+      var predictions = read();
+      var target = predictions.find(function (p) { return p.id === prediction.id; });
+      if (target) {
+        target.action = select.value || null;
+        write(predictions);
+        renderRecord();
+        toast('Bet action recorded.');
+      }
+    });
+    return select;
+  }
+
+  function betSelect(prediction) {
+    var bets = loadBets();
+    var select = document.createElement('select');
+    select.setAttribute('aria-label', 'Link a ledger bet');
+    var blank = document.createElement('option');
+    blank.value = '';
+    blank.textContent = '— link a bet —';
+    if (!prediction.betId) blank.selected = true;
+    select.appendChild(blank);
+    bets.forEach(function (bet) {
+      var option = document.createElement('option');
+      option.value = bet.id;
+      option.textContent = bet.event + ' · ' + bet.selection + ' (' + bet.stake + ' @ ' + bet.odds + ')';
+      if (bet.id === prediction.betId) option.selected = true;
+      select.appendChild(option);
+    });
+    select.addEventListener('change', function () {
+      var predictions = read();
+      var target = predictions.find(function (p) { return p.id === prediction.id; });
+      if (target) {
+        target.betId = select.value || null;
+        write(predictions);
+        renderRecord();
+        toast('Bet linked.');
+      }
+    });
+    return select;
+  }
+
+  function statCell(stat) {
+    var cell = document.createElement('td');
+    cell.className = 'num';
+    if (!stat || !stat.picks) {
+      cell.textContent = '—';
+      cell.classList.add('dim');
+      return cell;
+    }
+    cell.textContent = stat.accuracy + '% (' + stat.picks + ')';
+    if (!stat.meaningful) cell.classList.add('dim');
+    else if (stat.accuracy >= 60) cell.classList.add('hot');
+    else if (stat.accuracy < 50) cell.classList.add('cold');
+    return cell;
+  }
+
+  function edgeTable(headers, rows) {
+    var table = document.createElement('table');
+    table.className = 'edge-table';
+    var thead = document.createElement('thead');
+    var headRow = document.createElement('tr');
+    headers.forEach(function (header) {
+      var th = document.createElement('th');
+      th.textContent = header;
+      headRow.appendChild(th);
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    rows.forEach(function (row) {
+      var tr = document.createElement('tr');
+      var label = document.createElement('td');
+      label.textContent = row[0];
+      tr.appendChild(label);
+      row.slice(1).forEach(function (stat) { tr.appendChild(statCell(stat)); });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    return table;
+  }
+
+  function renderEdge(summary) {
+    var markets = [['winner', 'Winner'], ['spread', 'ATS'], ['total', 'Total']];
+
+    var sportBox = $('edgeSport');
+    sportBox.innerHTML = '';
+    var sports = Object.keys(summary.bySport).sort();
+    if (!sports.length) {
+      sportBox.textContent = 'No settled picks yet.';
+      sportBox.classList.add('dim');
+    } else {
+      sportBox.classList.remove('dim');
+      var sportRows = sports.map(function (sport) {
+        return [sport].concat(markets.map(function (pair) { return summary.bySport[sport][pair[0]]; }));
+      });
+      sportBox.appendChild(edgeTable(['Sport'].concat(markets.map(function (pair) { return pair[1]; })), sportRows));
+    }
+
+    var confBox = $('edgeConf');
+    confBox.innerHTML = '';
+    var confRows = markets.map(function (pair) {
+      var bucket = summary.byConfidence[pair[0]] || {};
+      return [pair[1], bucket.high, bucket.medium, bucket.low];
+    });
+    confBox.appendChild(edgeTable(['Market', 'High', 'Medium', 'Low'], confRows));
+
+    var factorBox = $('edgeFactor');
+    factorBox.innerHTML = '';
+    var factorLabels = {
+      record: 'Record edge', home: 'Home field', rest: 'Rest advantage',
+      injuries: 'Injuries', form: 'Recent form', weather: 'Weather',
+      altitude: 'Altitude', pace: 'Game pace', scoring: 'Scoring averages'
+    };
+    var factorRows = Object.keys(summary.byFactor)
+      .sort(function (a, b) { return summary.byFactor[b].picks - summary.byFactor[a].picks; })
+      .map(function (factor) {
+        return [factorLabels[factor] || factor, summary.byFactor[factor]];
+      });
+    if (!factorRows.length) {
+      factorBox.textContent = 'No settled picks with factors yet.';
+      factorBox.classList.add('dim');
+    } else {
+      factorBox.classList.remove('dim');
+      factorBox.appendChild(edgeTable(['Factor', 'Accuracy'], factorRows));
+    }
+
+    var actionBox = $('edgeAction');
+    actionBox.innerHTML = '';
+    var actionLabels = { followed: 'Followed', passed: 'Passed', faded: 'Faded' };
+    var actionRows = ['followed', 'passed', 'faded']
+      .filter(function (action) { return summary.byAction[action]; })
+      .map(function (action) { return [actionLabels[action], summary.byAction[action]]; });
+    if (!actionRows.length) {
+      actionBox.textContent = 'Mark each prediction as followed, passed, or faded to see the difference.';
+      actionBox.classList.add('dim');
+    } else {
+      actionBox.classList.remove('dim');
+      actionBox.appendChild(edgeTable(['Action', 'Accuracy'], actionRows));
+    }
+  }
+
   function renderRecord() {
     var predictions = read();
     $('clearPreds').disabled = predictions.length === 0;
@@ -197,12 +362,17 @@
       var v = document.createElement('div');
       v.className = 'v';
       v.textContent = stat.picks ? stat.accuracy + '%' : '—';
+      if (stat.picks && !stat.meaningful) v.style.opacity = '0.55';
       var n = document.createElement('div');
       n.className = 'n';
-      n.textContent = stat.picks ? stat.correct + ' of ' + stat.picks + ' right' : 'No results yet';
+      n.textContent = stat.picks
+        ? stat.correct + ' of ' + stat.picks + ' right' + (stat.meaningful ? '' : ' · not meaningful yet')
+        : 'No results yet';
       box.appendChild(k); box.appendChild(v); box.appendChild(n);
       accGrid.appendChild(box);
     });
+
+    renderEdge(summary);
 
     var rows = $('predRows');
     rows.innerHTML = '';
@@ -219,6 +389,8 @@
         ' · lean ' + sideLabel(prediction.winner.side) + ' / ' + sideLabel(prediction.spread.side) + ' / ' + sideLabel(prediction.total.side);
       matchup.appendChild(b); matchup.appendChild(span);
       row.appendChild(matchup);
+      row.appendChild(actionSelect(prediction));
+      row.appendChild(betSelect(prediction));
       row.appendChild(resultSelect('winner', prediction));
       row.appendChild(resultSelect('spread', prediction));
       row.appendChild(resultSelect('total', prediction));
@@ -236,6 +408,39 @@
     });
   }
 
+  function exportCsv() {
+    var predictions = read();
+    if (!predictions.length) {
+      toast('Nothing to export yet.');
+      return;
+    }
+    var header = ['date', 'sport', 'home', 'away', 'winner_lean', 'winner_conf', 'spread_lean', 'spread_conf', 'total_lean', 'total_conf', 'winner_result', 'spread_result', 'total_result', 'action', 'linked_bet', 'factors'];
+    var rows = predictions.map(function (p) {
+      return [p.createdAt, p.sport, p.homeTeam, p.awayTeam,
+        p.winner.side, p.winner.confidence,
+        p.spread.side, p.spread.confidence,
+        p.total.side, p.total.confidence,
+        p.winnerResult || '', p.spreadResult || '', p.totalResult || '',
+        p.action || '', p.betId || '', (p.factors || []).join('|')];
+    });
+    var csv = [header].concat(rows).map(function (row) {
+      return row.map(function (cell) {
+        var s = String(cell);
+        return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      }).join(',');
+    }).join('\n');
+    var blob = new Blob([csv], { type: 'text/csv' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'predictions-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    toast('CSV exported.');
+  }
+
   function clearAll() {
     if (!read().length) return;
     write([]);
@@ -246,6 +451,7 @@
   $('getLean').addEventListener('click', buildLean);
   $('savePred').addEventListener('click', savePrediction);
   $('clearPreds').addEventListener('click', clearAll);
+  $('exportPreds').addEventListener('click', exportCsv);
   $('sport').addEventListener('change', populateTeams);
   ['homeTeam', 'awayTeam'].forEach(function (id) {
     $(id).addEventListener('change', function () {

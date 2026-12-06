@@ -188,3 +188,95 @@ test('summarizePredictions counts picks and accuracy per market', () => {
   assert.equal(summary.winner.correct, 2);
   assert.equal(summary.winner.accuracy, 66.7);
 });
+
+function pred(overrides) {
+  return Object.assign({
+    sport: 'NFL',
+    winner: { side: 'home', confidence: 'medium' },
+    spread: { side: 'home', confidence: 'medium' },
+    total: { side: 'over', confidence: 'medium' },
+    winnerResult: null,
+    spreadResult: null,
+    totalResult: null,
+    factors: [],
+    action: null
+  }, overrides);
+}
+
+test('getLean reports which factors were active', () => {
+  const lean = getLean({
+    homeTeam: 'A', awayTeam: 'B',
+    homeRecord: '6-0', awayRecord: '0-6',
+    homeOut: 2, awayOut: 0,
+    wind: 20, indoor: false,
+    pace: 'fast',
+    homePPG: 30, awayPPG: 25, total: 48.5
+  });
+  assert.ok(lean.factors.includes('record'));
+  assert.ok(lean.factors.includes('home'));
+  assert.ok(lean.factors.includes('injuries'));
+  assert.ok(lean.factors.includes('weather'));
+  assert.ok(lean.factors.includes('pace'));
+  assert.ok(lean.factors.includes('scoring'));
+});
+
+test('a bare input only reports the home-field factor', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B' });
+  assert.deepEqual(lean.factors, ['home']);
+});
+
+test('summarizePredictions breaks accuracy down by sport', () => {
+  const summary = summarizePredictions([
+    pred({ sport: 'NFL', winner: { side: 'home' }, winnerResult: 'home' }),
+    pred({ sport: 'NFL', winner: { side: 'home' }, winnerResult: 'away' }),
+    pred({ sport: 'NBA', winner: { side: 'away' }, winnerResult: 'away' })
+  ]);
+  assert.equal(summary.bySport.NFL.winner.picks, 2);
+  assert.equal(summary.bySport.NFL.winner.accuracy, 50);
+  assert.equal(summary.bySport.NBA.winner.picks, 1);
+  assert.equal(summary.bySport.NBA.winner.accuracy, 100);
+});
+
+test('summarizePredictions buckets accuracy by confidence', () => {
+  const summary = summarizePredictions([
+    pred({ winner: { side: 'home', confidence: 'high' }, winnerResult: 'home' }),
+    pred({ winner: { side: 'home', confidence: 'high' }, winnerResult: 'away' }),
+    pred({ winner: { side: 'away', confidence: 'low' }, winnerResult: 'away' })
+  ]);
+  assert.equal(summary.byConfidence.winner.high.picks, 2);
+  assert.equal(summary.byConfidence.winner.high.accuracy, 50);
+  assert.equal(summary.byConfidence.winner.low.picks, 1);
+  assert.equal(summary.byConfidence.winner.low.accuracy, 100);
+});
+
+test('summarizePredictions attributes results to the factors that were active', () => {
+  const summary = summarizePredictions([
+    pred({ factors: ['injuries', 'home'], winner: { side: 'home' }, winnerResult: 'home' }),
+    pred({ factors: ['injuries'], winner: { side: 'home' }, winnerResult: 'away' }),
+    pred({ factors: ['weather'], total: { side: 'under' }, totalResult: 'under' })
+  ]);
+  assert.equal(summary.byFactor.injuries.picks, 2);
+  assert.equal(summary.byFactor.injuries.correct, 1);
+  assert.equal(summary.byFactor.injuries.accuracy, 50);
+  assert.equal(summary.byFactor.weather.picks, 1);
+  assert.equal(summary.byFactor.weather.accuracy, 100);
+});
+
+test('summarizePredictions compares followed, passed, and faded leans', () => {
+  const summary = summarizePredictions([
+    pred({ action: 'followed', winner: { side: 'home' }, winnerResult: 'home' }),
+    pred({ action: 'followed', winner: { side: 'home' }, winnerResult: 'away' }),
+    pred({ action: 'faded', winner: { side: 'home' }, winnerResult: 'away' })
+  ]);
+  assert.equal(summary.byAction.followed.picks, 2);
+  assert.equal(summary.byAction.followed.accuracy, 50);
+  assert.equal(summary.byAction.faded.picks, 1);
+  assert.equal(summary.byAction.faded.accuracy, 100);
+});
+
+test('accuracy is flagged meaningful only at 20+ picks', () => {
+  const few = Array.from({ length: 5 }, () => pred({ winner: { side: 'home' }, winnerResult: 'home' }));
+  const many = Array.from({ length: 20 }, () => pred({ winner: { side: 'home' }, winnerResult: 'home' }));
+  assert.equal(summarizePredictions(few).winner.meaningful, false);
+  assert.equal(summarizePredictions(many).winner.meaningful, true);
+});

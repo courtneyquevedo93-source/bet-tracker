@@ -39,12 +39,14 @@ const SPORT_AVG_TOTAL = { NFL: 45, NBA: 220, NHL: 6.5, CFB: 55, CBB: 145, WNBA: 
 function scoreWinner(input) {
   let score = 0;
   const reasons = [];
+  const factors = [];
 
   const homePct = winPct(parseRecord(input.homeHomeRec)) ?? winPct(parseRecord(input.homeRecord));
   const awayPct = winPct(parseRecord(input.awayRoadRec)) ?? winPct(parseRecord(input.awayRecord));
   if (homePct !== null && awayPct !== null) {
     const diff = homePct - awayPct;
     if (Math.abs(diff) >= 0.05) {
+      factors.push('record');
       score += diff * 100 * 0.5;
       const better = diff > 0 ? input.homeTeam : input.awayTeam;
       const homeSplit = input.homeHomeRec ? `${input.homeTeam} ${input.homeHomeRec} at home` : null;
@@ -59,11 +61,13 @@ function scoreWinner(input) {
   }
 
   // Home field: a small, honest bump.
+  factors.push('home');
   score += 2;
   reasons.push('Home field: slight edge to the home team');
 
   const restDiff = num(input.homeRest, 0) - num(input.awayRest, 0);
   if (Math.abs(restDiff) >= 2) {
+    factors.push('rest');
     score += clamp(restDiff, -3, 3) * 1.5;
     const rested = restDiff > 0 ? input.homeTeam : input.awayTeam;
     reasons.push(`Rest: ${rested} has ${Math.abs(restDiff)} more days of rest`);
@@ -72,6 +76,7 @@ function scoreWinner(input) {
   const homeOut = num(input.homeOut, 0);
     const awayOut = num(input.awayOut, 0);
     if (homeOut > 0 || awayOut > 0) {
+      factors.push('injuries');
       score += (awayOut - homeOut) * 3.5;
       if (homeOut > awayOut) reasons.push(`Injuries: ${input.homeTeam} missing ${homeOut} key player(s)`);
       if (awayOut > homeOut) reasons.push(`Injuries: ${input.awayTeam} missing ${awayOut} key player(s)`);
@@ -82,6 +87,7 @@ function scoreWinner(input) {
     if (homeFormPct !== null && awayFormPct !== null) {
       const diff = homeFormPct - awayFormPct;
       if (Math.abs(diff) >= 0.1) {
+        factors.push('form');
         score += diff * 100 * 0.2;
         const hotter = diff > 0 ? input.homeTeam : input.awayTeam;
         const form = diff > 0 ? input.homeForm : input.awayForm;
@@ -89,7 +95,7 @@ function scoreWinner(input) {
       }
     }
 
-  return { score, reasons };
+  return { score, reasons, factors };
 }
 
 function confidenceFor(score, low, medium) {
@@ -103,21 +109,25 @@ function confidenceFor(score, low, medium) {
 function scoreTotal(input) {
   let score = 0;
   const reasons = [];
+  const factors = [];
   const indoor = Boolean(input.indoor);
 
   if (!indoor) {
     const wind = num(input.wind, 0);
     if (wind >= 15) {
+      factors.push('weather');
       score -= 2;
       reasons.push(`Weather: ${wind} mph wind suppresses scoring`);
     }
     const temp = num(input.temp, NaN);
     if (Number.isFinite(temp) && temp < 40) {
+      factors.push('weather');
       score -= 2;
       reasons.push(`Weather: ${temp}°F cold suppresses scoring`);
     }
     const precip = str(input.precip).toLowerCase();
     if (precip === 'rain' || precip === 'snow') {
+      factors.push('weather');
       score -= 2;
       reasons.push(`Weather: ${precip} makes scoring harder`);
     }
@@ -127,15 +137,18 @@ function scoreTotal(input) {
 
   const altitude = num(input.altitude, 0);
     if (altitude >= 4000) {
+      factors.push('altitude');
       score += 2;
       reasons.push(`Venue: ${altitude} ft altitude helps scoring`);
     }
 
     const pace = str(input.pace).toLowerCase();
     if (pace === 'fast') {
+      factors.push('pace');
       score += 2;
       reasons.push('Pace: fast-paced game helps the over');
     } else if (pace === 'slow') {
+      factors.push('pace');
       score -= 2;
       reasons.push('Pace: slow game helps the under');
     }
@@ -157,16 +170,18 @@ function scoreTotal(input) {
       if (Number.isFinite(reference)) {
         const diff = expected - reference;
         if (diff >= margin) {
+          factors.push('scoring');
           score += 2;
           reasons.push(`Scoring: combined ${expected} PPG vs ${reference} leans over`);
         } else if (diff <= -margin) {
+          factors.push('scoring');
           score -= 2;
           reasons.push(`Scoring: combined ${expected} PPG vs ${reference} leans under`);
         }
       }
     }
 
-    return { score, reasons };
+    return { score, reasons, factors };
   }
 
 function getLean(input) {
@@ -198,30 +213,95 @@ function getLean(input) {
   return {
     homeTeam: home,
     awayTeam: away,
+    factors: Array.from(new Set([...winner.factors, ...total.factors])),
     winner: { side: winnerSide, confidence: winnerConfidence, reasons: winnerReasons },
     spread: { side: spreadSide, confidence: winnerConfidence, reasons: spreadReasons },
     total: { side: totalSide, confidence: totalConfidence, reasons: totalReasons }
   };
 }
 
+function isCorrect(prediction, market, result) {
+  if (prediction.action === 'faded') return result !== prediction[market].side && result !== 'push';
+  return result === prediction[market].side;
+}
+
+function statFor(picks, correct) {
+  return {
+    picks,
+    correct,
+    accuracy: picks ? Number((correct / picks * 100).toFixed(1)) : 0,
+    meaningful: picks >= 20
+  };
+}
+
 function summarizePredictions(predictions) {
   const markets = ['winner', 'spread', 'total'];
+  const list = predictions || [];
   const summary = {};
+  const bySport = {};
+  const byConfidence = {};
+  const byFactor = {};
+  const byAction = {};
+
   for (const market of markets) {
     let picks = 0;
     let correct = 0;
-    for (const prediction of predictions || []) {
+    const buckets = {};
+    for (const prediction of list) {
       const result = prediction[`${market}Result`];
       if (!result) continue;
       picks += 1;
-      if (result === prediction[market].side) correct += 1;
+      if (isCorrect(prediction, market, result)) correct += 1;
+
+      const sport = prediction.sport || 'Unknown';
+      bySport[sport] = bySport[sport] || {};
+      const sportStat = bySport[sport][market] = bySport[sport][market] || { picks: 0, correct: 0 };
+      sportStat.picks += 1;
+      if (isCorrect(prediction, market, result)) sportStat.correct += 1;
+
+      const confidence = prediction[market].confidence || 'low';
+      byConfidence[market] = byConfidence[market] || {};
+      const confStat = byConfidence[market][confidence] = byConfidence[market][confidence] || { picks: 0, correct: 0 };
+      confStat.picks += 1;
+      if (isCorrect(prediction, market, result)) confStat.correct += 1;
+
+      const factors = Array.isArray(prediction.factors) ? prediction.factors : [];
+      for (const factor of factors) {
+        const factorStat = byFactor[factor] = byFactor[factor] || { picks: 0, correct: 0 };
+        factorStat.picks += 1;
+        if (isCorrect(prediction, market, result)) factorStat.correct += 1;
+      }
+
+      if (prediction.action) {
+        const actionStat = byAction[prediction.action] = byAction[prediction.action] || { picks: 0, correct: 0 };
+        actionStat.picks += 1;
+        if (isCorrect(prediction, market, result)) actionStat.correct += 1;
+      }
     }
-    summary[market] = {
-      picks,
-      correct,
-      accuracy: picks ? Number((correct / picks * 100).toFixed(1)) : 0
-    };
+    summary[market] = statFor(picks, correct);
   }
+
+  for (const sport of Object.keys(bySport)) {
+    for (const market of Object.keys(bySport[sport])) {
+      bySport[sport][market] = statFor(bySport[sport][market].picks, bySport[sport][market].correct);
+    }
+  }
+  for (const market of Object.keys(byConfidence)) {
+    for (const confidence of Object.keys(byConfidence[market])) {
+      byConfidence[market][confidence] = statFor(byConfidence[market][confidence].picks, byConfidence[market][confidence].correct);
+    }
+  }
+  for (const factor of Object.keys(byFactor)) {
+    byFactor[factor] = statFor(byFactor[factor].picks, byFactor[factor].correct);
+  }
+  for (const action of Object.keys(byAction)) {
+    byAction[action] = statFor(byAction[action].picks, byAction[action].correct);
+  }
+
+  summary.bySport = bySport;
+  summary.byConfidence = byConfidence;
+  summary.byFactor = byFactor;
+  summary.byAction = byAction;
   return summary;
 }
 
