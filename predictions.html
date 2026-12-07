@@ -55,6 +55,7 @@
 <div class="field"><label for="altitude">Altitude (ft)</label><input id="altitude" type="number" min="0" step="1" placeholder="0"></div>
 <div class="field"><label for="pace">Game pace</label><select id="pace"><option value="">Average</option><option value="fast">Fast</option><option value="slow">Slow</option></select><span class="hint">Fast helps the over, slow the under</span></div>
 <div class="field full"><label class="check" for="indoor"><input id="indoor" type="checkbox" style="width:auto;min-height:auto"> Indoor / dome — weather doesn't apply</label></div>
+<div class="field full"><button class="control ghost" id="fetchWeather" type="button">Fetch current weather</button><span class="hint">Live from Open-Meteo for the home team's city — prefill, still editable</span></div>
 <div class="group-title">Injuries &amp; lines</div>
 <div class="field"><label for="homeOut">Home key players out</label><input id="homeOut" type="number" min="0" step="1" placeholder="0"></div>
 <div class="field"><label for="awayOut">Away key players out</label><input id="awayOut" type="number" min="0" step="1" placeholder="0"></div>
@@ -96,6 +97,7 @@
 <script src="./src/predict.js"></script>
 <script src="./src/sports/nfl-teams.js"></script>
 <script src="./src/sports/teams.js"></script>
+<script src="./src/wx.js"></script>
 <script src="./src/predictions-app.js"></script>
 </body>
 </html>

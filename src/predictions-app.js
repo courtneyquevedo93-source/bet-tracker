@@ -39,6 +39,21 @@
     return select.value;
   }
 
+  function teamCity(label) {
+    var sport = val('sport');
+    var list = (globalThis.SportsTeams && SportsTeams.TEAMS && SportsTeams.TEAMS[sport]) || [];
+    for (var i = 0; i < list.length; i++) {
+      var team = list[i];
+      if (!team || !team.city) continue;
+      var nick = team.nickname || team.nick;
+      var built = nick && team.city.toLowerCase().endsWith(nick.toLowerCase())
+        ? team.city
+        : (nick ? team.city + ' ' + nick : team.city);
+      if (built === label || team.city === label) return team.city;
+    }
+    return null;
+  }
+
   function populateTeams() {
     var sport = val('sport');
     var list = (globalThis.SportsTeams && SportsTeams.TEAMS && SportsTeams.TEAMS[sport]) || [];
@@ -447,6 +462,27 @@
     renderRecord();
     toast('Prediction record cleared.');
   }
+
+  $('fetchWeather').addEventListener('click', function () {
+    var home = teamValue('homeTeam');
+    if (!home) { toast('Choose a home team first.'); return; }
+    var city = teamCity(home);
+    if (!city) { toast('Could not map "' + home + '" to a city \u2014 enter weather manually.'); return; }
+    var btn = $('fetchWeather');
+    var original = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Fetching\u2026';
+    wx.fetchWeather(city).then(function (w) {
+      $('temp').value = w.temp;
+      $('wind').value = w.wind;
+      $('precip').value = w.precip;
+      $('altitude').value = w.altitude;
+      toast('Weather filled for ' + city + '.');
+    }).catch(function (err) {
+      toast('Weather fetch failed: ' + err.message);
+    }).finally(function () {
+      btn.disabled = false; btn.textContent = original;
+    });
+  });
 
   $('getLean').addEventListener('click', buildLean);
   $('savePred').addEventListener('click', savePrediction);
