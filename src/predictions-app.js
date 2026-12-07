@@ -511,6 +511,39 @@
     });
   });
 
+  $('espnFill').addEventListener('click', function () {
+    var sport = val('sport');
+    var home = teamValue('homeTeam');
+    var away = teamValue('awayTeam');
+    if (!home || !away) { toast('Choose both teams first.'); return; }
+    var btn = $('espnFill');
+    var original = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Filling\u2026';
+    espn.autofill(sport, home, away).then(function (out) {
+      if (!out.found) {
+        toast('Could not find that matchup on today\u2019s board \u2014 check the teams or pick a game scheduled today.');
+        return;
+      }
+      var fields = [
+        ['homeRecord', out.homeRecord], ['awayRecord', out.awayRecord],
+        ['homeHomeRec', out.homeHomeRec], ['awayRoadRec', out.awayRoadRec],
+        ['homePPG', out.homePPG], ['awayPPG', out.awayPPG]
+      ];
+      var filled = 0;
+      fields.forEach(function (pair) {
+        if (pair[1] !== null && pair[1] !== undefined && pair[1] !== '') {
+          $(pair[0]).value = pair[1];
+          filled += 1;
+        }
+      });
+      toast('Filled ' + filled + ' fields from ESPN (' + home + ' v ' + away + ').');
+    }).catch(function (err) {
+      toast('ESPN auto-fill failed: ' + err.message);
+    }).finally(function () {
+      btn.disabled = false; btn.textContent = original;
+    });
+  });
+
   $('getLean').addEventListener('click', buildLean);
   $('savePred').addEventListener('click', savePrediction);
   $('clearPreds').addEventListener('click', clearAll);

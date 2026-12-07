@@ -73,7 +73,7 @@
 <div class="field"><label for="homePPG">Home PPG</label><input id="homePPG" type="number" min="0" step="0.1" placeholder="27.5"><span class="hint">Points per game</span></div>
 <div class="field"><label for="awayPPG">Away PPG</label><input id="awayPPG" type="number" min="0" step="0.1" placeholder="22.0"><span class="hint">Points per game</span></div>
 </div>
-<div class="form-actions"><button class="control primary" id="getLean" type="button">Get my lean</button><button class="control ghost" id="savePred" type="button" disabled>Save this prediction</button></div>
+<div class="form-actions"><button class="control ghost" id="espnFill" type="button">Auto-fill from ESPN</button><button class="control primary" id="getLean" type="button">Get my lean</button><button class="control ghost" id="savePred" type="button" disabled>Save this prediction</button></div>
 </section>
 
 <section class="panel" id="leanPanel" aria-label="Your lean" hidden>
@@ -107,6 +107,7 @@
 <script src="./src/sports/nfl-teams.js"></script>
 <script src="./src/sports/teams.js"></script>
 <script src="./src/wx.js"></script>
+<script src="./src/espn.js"></script>
 <script src="./src/predictions-app.js"></script>
 </body>
 </html>
