@@ -22,6 +22,11 @@ function parseRecord(value) {
   return { w: Number(match[1]), l: Number(match[2]) };
 }
 
+function sosAdjust(tag) {
+  const t = str(tag).toLowerCase();
+  return t === 'tough' ? 0.1 : t === 'easy' ? -0.1 : 0;
+}
+
 function winPct(record) {
   if (!record) return null;
   const total = record.w + record.l;
@@ -43,8 +48,11 @@ function scoreWinner(input) {
 
   const homePct = winPct(parseRecord(input.homeHomeRec)) ?? winPct(parseRecord(input.homeRecord));
   const awayPct = winPct(parseRecord(input.awayRoadRec)) ?? winPct(parseRecord(input.awayRecord));
+  const sosH = sosAdjust(input.homeSOS);
+  const sosA = sosAdjust(input.awaySOS);
+  if (sosH !== 0 || sosA !== 0) factors.push('sos');
   if (homePct !== null && awayPct !== null) {
-    const diff = homePct - awayPct;
+    let diff = homePct - awayPct + (sosH - sosA);
     if (Math.abs(diff) >= 0.05) {
       factors.push('record');
       score += diff * 100 * 0.5;
@@ -56,6 +64,10 @@ function scoreWinner(input) {
       } else {
         const ctx = diff > 0 ? (homeSplit ? ' at home' : '') : (awaySplit ? ' on the road' : '');
         reasons.push(`Record: ${better} has the better record${ctx} (${Math.round(Math.abs(diff) * 100)}% win-rate edge)`);
+      }
+      if (sosH !== 0 || sosA !== 0) {
+        const slate = (t) => t === 'tough' ? 'a tough slate' : t === 'easy' ? 'an easy slate' : 'an average slate';
+        reasons.push(`Strength of schedule: ${input.homeTeam} ${slate(input.homeSOS)} vs ${input.awayTeam} ${slate(input.awaySOS)} — favors the ${better} side`);
       }
     }
   }
@@ -73,13 +85,34 @@ function scoreWinner(input) {
     reasons.push(`Rest: ${rested} has ${Math.abs(restDiff)} more days of rest`);
   }
 
+  const spreadMove = num(input.spread, NaN) - num(input.spreadOpen, NaN);
+  if (Number.isFinite(spreadMove) && Math.abs(spreadMove) > 0.5) {
+    factors.push('line');
+    score += clamp(-spreadMove, -3, 3) * 0.5;
+    const toward = spreadMove < 0 ? input.homeTeam : input.awayTeam;
+    reasons.push(`Line movement: spread moved ${Math.abs(spreadMove)} toward ${toward} (market ${spreadMove < 0 ? 'backing home' : 'backing away'})`);
+  }
+
   const homeOut = num(input.homeOut, 0);
     const awayOut = num(input.awayOut, 0);
-    if (homeOut > 0 || awayOut > 0) {
+    const homeStar = num(input.homeStarOut, 0);
+    const awayStar = num(input.awayStarOut, 0);
+    const effHome = homeOut + homeStar * 2.5;
+    const effAway = awayOut + awayStar * 2.5;
+    if (effHome > 0 || effAway > 0) {
       factors.push('injuries');
-      score += (awayOut - homeOut) * 3.5;
-      if (homeOut > awayOut) reasons.push(`Injuries: ${input.homeTeam} missing ${homeOut} key player(s)`);
-      if (awayOut > homeOut) reasons.push(`Injuries: ${input.awayTeam} missing ${awayOut} key player(s)`);
+      if (homeStar > 0 || awayStar > 0) factors.push('star');
+      score += (effAway - effHome) * 3.5;
+      if (effHome > effAway) {
+        let note = `Injuries: ${input.homeTeam} missing ${homeOut} key player(s)`;
+        if (homeStar > 0) note += `; ${input.homeTeam} missing ${homeStar} star player(s) (weighted heavier)`;
+        reasons.push(note);
+      }
+      if (effAway > effHome) {
+        let note = `Injuries: ${input.awayTeam} missing ${awayOut} key player(s)`;
+        if (awayStar > 0) note += `; ${input.awayTeam} missing ${awayStar} star player(s) (weighted heavier)`;
+        reasons.push(note);
+      }
     }
 
     const homeFormPct = winPct(parseRecord(input.homeForm));
@@ -181,7 +214,14 @@ function scoreTotal(input) {
       }
     }
 
-    return { score, reasons, factors };
+    const totalMove = num(input.total, NaN) - num(input.totalOpen, NaN);
+  if (Number.isFinite(totalMove) && Math.abs(totalMove) > 0.5) {
+    factors.push('line');
+    score += clamp(totalMove, -3, 3) * 0.5;
+    reasons.push(`Line movement: total moved from ${input.totalOpen} to ${input.total} — money on the ${totalMove > 0 ? 'over' : 'under'}`);
+  }
+
+  return { score, reasons, factors };
   }
 
 function getLean(input) {
@@ -305,6 +345,11 @@ function summarizePredictions(predictions) {
   return summary;
 }
 
-const Predict = { parseRecord, getLean, summarizePredictions };
+function stakeUnits(confidence, action) {
+  if (str(action).toLowerCase() === 'faded') return 0;
+  return { low: 0.5, medium: 1, high: 1.5 }[str(confidence).toLowerCase()] || 0.5;
+}
+
+const Predict = { parseRecord, getLean, summarizePredictions, stakeUnits };
 if (typeof module !== 'undefined' && module.exports) module.exports = Predict;
 if (typeof globalThis !== 'undefined') globalThis.Predict = Predict;

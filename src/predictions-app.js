@@ -143,6 +143,10 @@
       awayForm: val('awayForm'),
       homeHomeRec: val('homeHomeRec'),
       awayRoadRec: val('awayRoadRec'),
+      homeSOS: val('homeSOS'),
+      awaySOS: val('awaySOS'),
+      homeStarOut: numVal('homeStarOut'),
+      awayStarOut: numVal('awayStarOut'),
       temp: numVal('temp'),
       wind: numVal('wind'),
       precip: val('precip'),
@@ -152,7 +156,9 @@
       homeOut: numVal('homeOut'),
       awayOut: numVal('awayOut'),
       spread: numVal('spread'),
+      spreadOpen: numVal('spreadOpen'),
       total: numVal('total'),
+      totalOpen: numVal('totalOpen'),
       homePPG: numVal('homePPG'),
       awayPPG: numVal('awayPPG')
     });
@@ -169,6 +175,12 @@
       homeTeam: currentLean.homeTeam,
       awayTeam: currentLean.awayTeam,
       factors: currentLean.factors || [],
+      homeSOS: val('homeSOS'),
+      awaySOS: val('awaySOS'),
+      homeStarOut: numVal('homeStarOut') || 0,
+      awayStarOut: numVal('awayStarOut') || 0,
+      spreadOpen: numVal('spreadOpen') || '',
+      totalOpen: numVal('totalOpen') || '',
       winner: { side: currentLean.winner.side, confidence: currentLean.winner.confidence },
       spread: { side: currentLean.spread.side, confidence: currentLean.spread.confidence },
       total: { side: currentLean.total.side, confidence: currentLean.total.confidence },
@@ -329,8 +341,9 @@
     factorBox.innerHTML = '';
     var factorLabels = {
       record: 'Record edge', home: 'Home field', rest: 'Rest advantage',
-      injuries: 'Injuries', form: 'Recent form', weather: 'Weather',
-      altitude: 'Altitude', pace: 'Game pace', scoring: 'Scoring averages'
+      injuries: 'Injuries', star: 'Star players out', form: 'Recent form',
+      weather: 'Weather', altitude: 'Altitude', pace: 'Game pace',
+      scoring: 'Scoring averages', sos: 'Strength of schedule', line: 'Line movement'
     };
     var factorRows = Object.keys(summary.byFactor)
       .sort(function (a, b) { return summary.byFactor[b].picks - summary.byFactor[a].picks; })
@@ -358,6 +371,12 @@
       actionBox.classList.remove('dim');
       actionBox.appendChild(edgeTable(['Action', 'Accuracy'], actionRows));
     }
+  }
+
+  function unitsLabel(prediction) {
+    if (prediction.action === 'faded') return 'fade — skip';
+    var u = function (conf) { return Predict.stakeUnits(conf, prediction.action); };
+    return 'W ' + u(prediction.winner.confidence) + 'u \u00b7 A ' + u(prediction.spread.confidence) + 'u \u00b7 T ' + u(prediction.total.confidence) + 'u';
   }
 
   function renderRecord() {
@@ -404,6 +423,11 @@
         ' · lean ' + sideLabel(prediction.winner.side) + ' / ' + sideLabel(prediction.spread.side) + ' / ' + sideLabel(prediction.total.side);
       matchup.appendChild(b); matchup.appendChild(span);
       row.appendChild(matchup);
+      var units = document.createElement('div');
+      units.className = 'units';
+      units.textContent = unitsLabel(prediction);
+      units.title = 'Suggested stake (fractional-Kelly units from confidence — not true Kelly until a calibrated win prob exists)';
+      row.appendChild(units);
       row.appendChild(actionSelect(prediction));
       row.appendChild(betSelect(prediction));
       row.appendChild(resultSelect('winner', prediction));
@@ -429,12 +453,15 @@
       toast('Nothing to export yet.');
       return;
     }
-    var header = ['date', 'sport', 'home', 'away', 'winner_lean', 'winner_conf', 'spread_lean', 'spread_conf', 'total_lean', 'total_conf', 'winner_result', 'spread_result', 'total_result', 'action', 'linked_bet', 'factors'];
+    var header = ['date', 'sport', 'home', 'away', 'home_sos', 'away_sos', 'home_stars_out', 'away_stars_out', 'winner_lean', 'winner_conf', 'spread_lean', 'spread_conf', 'total_lean', 'total_conf', 'stake_units', 'spread_open', 'total_open', 'winner_result', 'spread_result', 'total_result', 'action', 'linked_bet', 'factors'];
     var rows = predictions.map(function (p) {
       return [p.createdAt, p.sport, p.homeTeam, p.awayTeam,
+        p.homeSOS || '', p.awaySOS || '', p.homeStarOut || 0, p.awayStarOut || 0,
         p.winner.side, p.winner.confidence,
         p.spread.side, p.spread.confidence,
         p.total.side, p.total.confidence,
+        unitsLabel(p),
+        p.spreadOpen || '', p.totalOpen || '',
         p.winnerResult || '', p.spreadResult || '', p.totalResult || '',
         p.action || '', p.betId || '', (p.factors || []).join('|')];
     });

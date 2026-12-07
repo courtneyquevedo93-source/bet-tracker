@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseRecord, getLean, summarizePredictions } = require('../src/predict.js');
+const { parseRecord, getLean, summarizePredictions, stakeUnits } = require('../src/predict.js');
 
 test('a clearly better record leans to that team with high confidence', () => {
   const lean = getLean({ homeTeam: 'A', awayTeam: 'B', homeRecord: '6-0', awayRecord: '0-6' });
@@ -279,4 +279,69 @@ test('accuracy is flagged meaningful only at 20+ picks', () => {
   const many = Array.from({ length: 20 }, () => pred({ winner: { side: 'home' }, winnerResult: 'home' }));
   assert.equal(summarizePredictions(few).winner.meaningful, false);
   assert.equal(summarizePredictions(many).winner.meaningful, true);
+});
+
+test('a good record against an easy schedule is discounted; tough schedule is boosted', () => {
+  // Equal records, but home faced an easy slate and away a tough one -> away.
+  const lean = getLean({
+    homeTeam: 'A', awayTeam: 'B',
+    homeRecord: '3-3', awayRecord: '3-3',
+    homeSOS: 'easy', awaySOS: 'tough'
+  });
+  assert.equal(lean.winner.side, 'away');
+  assert.ok(lean.winner.reasons.some((r) => /schedule|strength|sos/i.test(r)));
+  assert.ok(lean.factors.includes('sos'));
+});
+
+test('an easy home schedule against a stronger-road team flips the lean toward the road team', () => {
+  const lean = getLean({
+    homeTeam: 'A', awayTeam: 'B',
+    homeRecord: '4-2', awayRecord: '4-2',
+    homeSOS: 'easy', awaySOS: 'tough'
+  });
+  assert.equal(lean.winner.side, 'away');
+});
+
+test('a star out leans against that team and outweighs the home bump', () => {
+  const lean = getLean({
+    homeTeam: 'A', awayTeam: 'B',
+    homeRecord: '3-3', awayRecord: '3-3',
+    homeStarOut: 1
+  });
+  assert.equal(lean.winner.side, 'away');
+  assert.ok(lean.factors.includes('star'));
+  assert.ok(lean.factors.includes('injuries'));
+  assert.ok(lean.winner.reasons.some((r) => /star/i.test(r)));
+});
+
+test('no star or sos inputs keep the bare factor list unchanged', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B' });
+  assert.deepEqual(lean.factors, ['home']);
+});
+
+test('a total line moving up leans over and reports a line factor', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', total: 50, totalOpen: 45 });
+  assert.equal(lean.total.side, 'over');
+  assert.ok(lean.factors.includes('line'));
+  assert.ok(lean.total.reasons.some((r) => /moved|line movement/i.test(r)));
+});
+
+test('a spread line moving toward the home team nudges home and reports a line factor', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', spread: -5.5, spreadOpen: -3.5 });
+  assert.ok(lean.factors.includes('line'));
+  assert.ok(lean.winner.reasons.some((r) => /moved|line movement/i.test(r)));
+});
+
+test('a tiny line move below half a point does not trigger the line factor', () => {
+  const lean = getLean({ homeTeam: 'A', awayTeam: 'B', total: 48.5, totalOpen: 48 });
+  assert.ok(!lean.factors.includes('line'));
+});
+
+test('stakeUnits maps confidence to fractional-Kelly units and skips fades', () => {
+  assert.equal(stakeUnits('low', 'followed'), 0.5);
+  assert.equal(stakeUnits('medium', 'followed'), 1);
+  assert.equal(stakeUnits('high', 'followed'), 1.5);
+  assert.equal(stakeUnits('high', 'passed'), 1.5);
+  assert.equal(stakeUnits('high', 'faded'), 0);
+  assert.equal(stakeUnits('unknown', 'followed'), 0.5);
 });
