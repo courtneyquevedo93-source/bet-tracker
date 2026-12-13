@@ -511,6 +511,16 @@
     });
   });
 
+// Worker URL: load saved value, save on click.
+  var workerInput = $('workerUrl');
+  if (workerInput) {
+    workerInput.value = espn.workerUrl();
+    $('saveWorker').addEventListener('click', function () {
+      try { localStorage.setItem('espn-worker-url', workerInput.value.trim()); } catch (e) {}
+      toast(workerInput.value.trim() ? 'Worker URL saved — auto-fill now pulls injuries, rest, form & lines.' : 'Worker URL cleared — auto-fill is back to records/splits/PPG only.');
+    });
+  }
+
   $('espnFill').addEventListener('click', function () {
     var sport = val('sport');
     var home = teamValue('homeTeam');
@@ -527,7 +537,12 @@
       var fields = [
         ['homeRecord', out.homeRecord], ['awayRecord', out.awayRecord],
         ['homeHomeRec', out.homeHomeRec], ['awayRoadRec', out.awayRoadRec],
-        ['homePPG', out.homePPG], ['awayPPG', out.awayPPG]
+        ['homePPG', out.homePPG], ['awayPPG', out.awayPPG],
+        ['homeOut', out.homeOut], ['awayOut', out.awayOut],
+        ['homeRest', out.homeRest], ['awayRest', out.awayRest],
+        ['homeForm', out.homeForm], ['awayForm', out.awayForm],
+        ['spread', out.spread], ['spreadOpen', out.spreadOpen],
+        ['total', out.total], ['totalOpen', out.totalOpen]
       ];
       var filled = 0;
       fields.forEach(function (pair) {

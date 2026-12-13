@@ -87,3 +87,61 @@ test('autofill rejects for unsupported sports before fetching', async () => {
   const espn = loadEspn();
   await assert.rejects(() => espn.autofill('Soccer', 'A', 'B'), /for now/);
 });
+
+
+test('parseInjuries counts Out/Doubtful/Questionable and ignores Active', () => {
+  const espn = loadEspn();
+  const data = { injuries: [
+    { status: 'Out' }, { status: 'Out' }, { status: 'Questionable' },
+    { status: 'Doubtful' }, { status: 'Active' }, { status: 'Active' }
+  ] };
+  assert.equal(espn.parseInjuries(data), 4);
+  assert.equal(espn.parseInjuries({ injuries: [] }), 0);
+  assert.equal(espn.parseInjuries({}), 0);
+});
+
+test('parseSchedule computes rest days and last-5 form for the next upcoming game', () => {
+  const espn = loadEspn();
+  function ev(date, seaWon) {
+    return {
+      date: date,
+      competitions: [{ competitors: [
+        { homeAway: 'home', winner: seaWon, team: { id: '26' } },
+        { homeAway: 'away', winner: !seaWon, team: { id: '6' } }
+      ] }]
+    };
+  }
+  const data = { events: [
+    ev('2026-11-22T20:00Z', true),   // W
+    ev('2026-11-29T20:00Z', false),  // L
+    ev('2026-12-06T20:00Z', true),   // W  <- last game before target
+    ev('2026-12-13T20:00Z', true),   // target (upcoming)
+    ev('2026-12-20T20:00Z', false)   // future
+  ] };
+  const out = espn.parseSchedule(data, '26', '2026-12-10T00:00Z');
+  assert.equal(out.rest, 7);   // Dec 13 - Dec 6
+    assert.equal(out.form, '2-1'); // W L W before the target
+  const none = espn.parseSchedule({ events: [] }, '26', '2026-12-10T00:00Z');
+  assert.equal(none.rest, null);
+  assert.equal(none.form, null);
+});
+
+test('parseScoreboard extracts current and opening lines from the odds block', () => {
+  const espn = loadEspn();
+  const data = { events: [{ competitions: [{ competitors: [], odds: [{
+    pointSpread: { home: { open: { line: '-4.5' }, close: { line: '-6' } } },
+    total: { over: { open: { line: 'o48.5' }, close: { line: 'o51.5' } } }
+  }] }] }] };
+  const out = espn.parseScoreboard(data);
+  assert.equal(out.spread, -6);
+  assert.equal(out.spreadOpen, -4.5);
+  assert.equal(out.total, 51.5);
+  assert.equal(out.totalOpen, 48.5);
+  const none = espn.parseScoreboard({ events: [] });
+  assert.equal(none.spread, null);
+});
+
+test('workerUrl is empty when localStorage is unavailable (no crash)', () => {
+  const espn = loadEspn();
+  assert.equal(espn.workerUrl(), '');
+});
