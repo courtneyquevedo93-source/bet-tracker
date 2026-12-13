@@ -542,7 +542,8 @@
         ['homeRest', out.homeRest], ['awayRest', out.awayRest],
         ['homeForm', out.homeForm], ['awayForm', out.awayForm],
         ['spread', out.spread], ['spreadOpen', out.spreadOpen],
-        ['total', out.total], ['totalOpen', out.totalOpen]
+        ['total', out.total], ['totalOpen', out.totalOpen],
+        ['homeML', out.homeML], ['awayML', out.awayML]
       ];
       var filled = 0;
       fields.forEach(function (pair) {

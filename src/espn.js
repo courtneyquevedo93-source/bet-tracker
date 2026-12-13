@@ -99,31 +99,67 @@
     }).length;
   }
 
-  // Pure: for the next upcoming game, days of rest and last-5 form (W-L).
+  // Pure: map normalized team display names to ESPN team ids.
+  function parseTeams(data) {
+    const map = {};
+    const teams = (data && data.sports && data.sports[0] && data.sports[0].leagues &&
+      data.sports[0].leagues[0] && data.sports[0].leagues[0].teams) || [];
+    for (const t of teams) {
+      const tm = t && t.team;
+      if (tm && tm.id && tm.displayName) map[norm(tm.displayName)] = tm.id;
+    }
+    return map;
+  }
+
+  // Pure: for the next upcoming game, days of rest and last-5 form (W-L),
+  // plus season record / home-road splits / PPG derived from played games.
   function parseSchedule(data, teamId, nowIso) {
     const events = (data && data.events) || [];
-    if (!events.length) return { rest: null, form: null };
+    if (!events.length) return { rest: null, form: null, record: null, homeRec: null, roadRec: null, ppg: null };
     const sorted = events.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const now = new Date(nowIso).getTime();
     let target = -1;
     for (let i = 0; i < sorted.length; i++) {
       if (new Date(sorted[i].date).getTime() >= now) { target = i; break; }
     }
-    if (target < 0) return { rest: null, form: null };
+    if (target < 0) return { rest: null, form: null, record: null, homeRec: null, roadRec: null, ppg: null };
     let rest = null;
     if (target > 0) {
       const diff = new Date(sorted[target].date).getTime() - new Date(sorted[target - 1].date).getTime();
       rest = Math.round(diff / 86400000);
     }
     const results = [];
-    for (let i = target - 1; i >= 0 && results.length < 5; i--) {
+    let w = 0, l = 0, t = 0, hw = 0, hl = 0, ht = 0, rw = 0, rl = 0, rt = 0;
+    let pts = 0, games = 0;
+    for (let i = 0; i < sorted.length; i++) {
       const comps = (sorted[i].competitions && sorted[i].competitions[0] &&
         sorted[i].competitions[0].competitors) || [];
       const us = comps.find((c) => String(c.team && c.team.id) === String(teamId));
-      if (us) results.push(us.winner ? 'W' : 'L');
+      if (!us) continue;
+      const opp = comps.find((c) => c !== us);
+      const played = us.winner === true || us.winner === false;
+      if (played) {
+        const isTie = us.winner === false && opp && opp.winner === false;
+        if (isTie) t += 1; else if (us.winner) w += 1; else l += 1;
+        const home = us.homeAway === 'home';
+        if (isTie) { if (home) ht += 1; else rt += 1; }
+        else if (us.winner) { if (home) hw += 1; else rw += 1; }
+        else { if (home) hl += 1; else rl += 1; }
+        const sc = us.score && us.score.value;
+        if (Number.isFinite(Number(sc))) { pts += Number(sc); games += 1; }
+      }
+      if (i < target && i >= target - 5) results.push(us.winner === true ? 'W' : (us.winner === false && opp && opp.winner === false ? 'T' : 'L'));
     }
+    const rec = (ww, ll, tt) => ww + '-' + ll + (tt ? '-' + tt : '');
     const form = results.length ? (results.length - results.filter((r) => r === 'L').length) + '-' + results.filter((r) => r === 'L').length : null;
-    return { rest: rest, form: form };
+    return {
+      rest: rest,
+      form: form,
+      record: w + l + t ? rec(w, l, t) : null,
+      homeRec: hw + hl + ht ? rec(hw, hl, ht) : null,
+      roadRec: rw + rl + rt ? rec(rw, rl, rt) : null,
+      ppg: games ? Number((pts / games).toFixed(1)) : null
+    };
   }
 
   // Pure: current + opening spread/total for the game matching both labels
@@ -140,17 +176,20 @@
       }
     }
     if (!event) event = events.find((e) => e.competitions && e.competitions[0] && e.competitions[0].odds);
-    if (!event) return { spread: null, spreadOpen: null, total: null, totalOpen: null };
+    if (!event) return { spread: null, spreadOpen: null, total: null, totalOpen: null, homeML: null, awayML: null };
     const odds = event.competitions[0].odds && event.competitions[0].odds[0];
-    if (!odds) return { spread: null, spreadOpen: null, total: null, totalOpen: null };
+    if (!odds) return { spread: null, spreadOpen: null, total: null, totalOpen: null, homeML: null, awayML: null };
     const num = (v) => { const n = Number(String(v).replace(/^[^0-9.-]+/, '')); return Number.isFinite(n) ? n : null; };
     const ps = odds.pointSpread && odds.pointSpread.home;
     const tot = odds.total && odds.total.over;
+    const ml = odds.moneyline || {};
     return {
       spread: ps && ps.close ? num(ps.close.line) : null,
       spreadOpen: ps && ps.open ? num(ps.open.line) : null,
       total: tot && tot.close ? num(tot.close.line) : null,
-      totalOpen: tot && tot.open ? num(tot.open.line) : null
+      totalOpen: tot && tot.open ? num(tot.open.line) : null,
+      homeML: ml.home && ml.home.close ? num(ml.home.close.odds || ml.home.close.line) : null,
+      awayML: ml.away && ml.away.close ? num(ml.away.close.odds || ml.away.close.line) : null
     };
   }
 
@@ -183,16 +222,47 @@
       .then((r) => { if (!r.ok) throw new Error('ESPN ' + r.status); return r.json(); });
   }
 
-  // Fetch standings + (with a worker) schedule/injuries/scoreboard, and build
-  // the full form-fill payload. Without a worker: standings fields only.
+  // Build the full form-fill payload. With a worker: team ids from the teams
+  // list, then schedule (records/splits/PPG/rest/form), injuries, and
+  // scoreboard (lines + moneyline) -- all site.api, which allows Cloudflare.
+  // Without a worker: standings only (web.api is CORS-open to browsers but
+  // blocks Cloudflare IPs, so it is used only on the direct path).
   function autofill(sport, homeLabel, awayLabel) {
+    if (workerUrl()) {
+      return fetchJson('teams', sport)
+        .then((data) => {
+          const ids = parseTeams(data);
+          const hid = ids[norm(homeLabel)];
+          const aid = ids[norm(awayLabel)];
+          if (!hid || !aid) return { found: false };
+          const now = new Date().toISOString();
+          return Promise.all([
+            fetchJson('schedule', sport, hid).then((d) => parseSchedule(d, hid, now)),
+            fetchJson('schedule', sport, aid).then((d) => parseSchedule(d, aid, now)),
+            fetchJson('injuries', sport, hid).then(parseInjuries),
+            fetchJson('injuries', sport, aid).then(parseInjuries),
+            fetchJson('scoreboard', sport).then((d) => parseScoreboard(d, homeLabel, awayLabel))
+          ]).then(([hSched, aSched, hOut, aOut, lines]) => ({
+            found: true,
+            homeRecord: hSched.record, awayRecord: aSched.record,
+            homeHomeRec: hSched.homeRec, awayRoadRec: aSched.roadRec,
+            homePPG: hSched.ppg, awayPPG: aSched.ppg,
+            homeRest: hSched.rest, awayRest: aSched.rest,
+            homeForm: hSched.form, awayForm: aSched.form,
+            homeOut: hOut, awayOut: aOut,
+            spread: lines.spread, spreadOpen: lines.spreadOpen,
+            total: lines.total, totalOpen: lines.totalOpen,
+            homeML: lines.homeML, awayML: lines.awayML
+          }));
+        });
+    }
     return fetchJson('standings', sport)
       .then((data) => {
         const map = index(data);
         const home = teamFields(map[norm(homeLabel)]);
         const away = teamFields(map[norm(awayLabel)]);
         if (!home || !away) return { found: false };
-        const base = {
+        return {
           found: true,
           homeRecord: home.record,
           awayRecord: away.record,
@@ -201,23 +271,6 @@
           homePPG: home.ppg,
           awayPPG: away.ppg
         };
-        if (!workerUrl()) return base;
-        const now = new Date().toISOString();
-        return Promise.all([
-          fetchJson('schedule', sport, home.id).then((d) => parseSchedule(d, home.id, now)),
-          fetchJson('schedule', sport, away.id).then((d) => parseSchedule(d, away.id, now)),
-          fetchJson('injuries', sport, home.id).then(parseInjuries),
-          fetchJson('injuries', sport, away.id).then(parseInjuries),
-          fetchJson('scoreboard', sport).then((d) => parseScoreboard(d, homeLabel, awayLabel))
-        ]).then(([hSched, aSched, hOut, aOut, lines]) => {
-          return Object.assign(base, {
-            homeRest: hSched.rest, awayRest: aSched.rest,
-            homeForm: hSched.form, awayForm: aSched.form,
-            homeOut: hOut, awayOut: aOut,
-            spread: lines.spread, spreadOpen: lines.spreadOpen,
-            total: lines.total, totalOpen: lines.totalOpen
-          });
-        });
       });
   }
 
@@ -226,6 +279,7 @@
     index: index,
     buildAutofill: buildAutofill,
     parseInjuries: parseInjuries,
+    parseTeams: parseTeams,
     parseSchedule: parseSchedule,
     parseScoreboard: parseScoreboard,
     workerUrl: workerUrl,

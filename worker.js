@@ -14,6 +14,7 @@
 
 const FEEDS = {
   standings: (sport) => 'https://site.web.api.espn.com/apis/v2/sports/' + sport + '/standings',
+  teams: (sport) => 'https://site.api.espn.com/apis/site/v2/sports/' + sport + '/teams',
   schedule: (sport, team) => 'https://site.api.espn.com/apis/site/v2/sports/' + sport + '/teams/' + team + '/schedule',
   injuries: (sport, team) => 'https://site.api.espn.com/apis/site/v2/sports/' + sport + '/injuries?team=' + team,
   scoreboard: (sport) => 'https://site.api.espn.com/apis/site/v2/sports/' + sport + '/scoreboard'

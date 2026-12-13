@@ -100,45 +100,66 @@ test('parseInjuries counts Out/Doubtful/Questionable and ignores Active', () => 
   assert.equal(espn.parseInjuries({}), 0);
 });
 
-test('parseSchedule computes rest days and last-5 form for the next upcoming game', () => {
+test('parseSchedule computes rest, last-5 form, record, splits, and PPG', () => {
   const espn = loadEspn();
-  function ev(date, seaWon) {
+  function ev(date, seaWon, seaScore, oppScore, seaHome) {
     return {
       date: date,
       competitions: [{ competitors: [
-        { homeAway: 'home', winner: seaWon, team: { id: '26' } },
-        { homeAway: 'away', winner: !seaWon, team: { id: '6' } }
+        { homeAway: seaHome ? 'home' : 'away', winner: seaWon, team: { id: '26' }, score: { value: seaScore } },
+        { homeAway: seaHome ? 'away' : 'home', winner: !seaWon, team: { id: '6' }, score: { value: oppScore } }
       ] }]
     };
   }
   const data = { events: [
-    ev('2026-11-22T20:00Z', true),   // W
-    ev('2026-11-29T20:00Z', false),  // L
-    ev('2026-12-06T20:00Z', true),   // W  <- last game before target
-    ev('2026-12-13T20:00Z', true),   // target (upcoming)
-    ev('2026-12-20T20:00Z', false)   // future
+    ev('2026-11-22T20:00Z', true, 24, 10, true),   // W at home
+    ev('2026-11-29T20:00Z', false, 14, 20, false), // L on road
+    ev('2026-12-06T20:00Z', true, 30, 27, true),   // W at home
+    ev('2026-12-13T20:00Z', null, null, null, true), // target (upcoming, no result yet)
+    ev('2026-12-20T20:00Z', null, null, null, false) // future, no result yet
   ] };
   const out = espn.parseSchedule(data, '26', '2026-12-10T00:00Z');
   assert.equal(out.rest, 7);   // Dec 13 - Dec 6
-    assert.equal(out.form, '2-1'); // W L W before the target
+  assert.equal(out.form, '2-1'); // W L W before the target
+  assert.equal(out.record, '2-1'); // 2 wins, 1 loss
+  assert.equal(out.homeRec, '2-0'); // both home games won
+  assert.equal(out.roadRec, '0-1'); // road game lost
+  assert.equal(out.ppg, 22.7); // (24+14+30)/3
   const none = espn.parseSchedule({ events: [] }, '26', '2026-12-10T00:00Z');
   assert.equal(none.rest, null);
   assert.equal(none.form, null);
+  assert.equal(none.record, null);
+});
+
+test('parseTeams maps normalized team names to ESPN ids', () => {
+  const espn = loadEspn();
+  const data = { sports: [{ leagues: [{ teams: [
+    { team: { id: '26', displayName: 'Seattle Seahawks' } },
+    { team: { id: '6', displayName: 'Dallas Cowboys' } }
+  ] }] }] };
+  const map = espn.parseTeams(data);
+  assert.equal(map['seattleseahawks'], '26');
+  assert.equal(map['dallascowboys'], '6');
+  assert.equal(espn.parseTeams({}).seattleseahawks, undefined);
 });
 
 test('parseScoreboard extracts current and opening lines from the odds block', () => {
   const espn = loadEspn();
   const data = { events: [{ competitions: [{ competitors: [], odds: [{
     pointSpread: { home: { open: { line: '-4.5' }, close: { line: '-6' } } },
-    total: { over: { open: { line: 'o48.5' }, close: { line: 'o51.5' } } }
+    total: { over: { open: { line: 'o48.5' }, close: { line: 'o51.5' } } },
+    moneyline: { home: { close: { odds: '-282' } }, away: { close: { odds: '+231' } } }
   }] }] }] };
   const out = espn.parseScoreboard(data);
   assert.equal(out.spread, -6);
   assert.equal(out.spreadOpen, -4.5);
   assert.equal(out.total, 51.5);
   assert.equal(out.totalOpen, 48.5);
+  assert.equal(out.homeML, -282);
+  assert.equal(out.awayML, 231);
   const none = espn.parseScoreboard({ events: [] });
   assert.equal(none.spread, null);
+  assert.equal(none.homeML, null);
 });
 
 test('workerUrl is empty when localStorage is unavailable (no crash)', () => {
